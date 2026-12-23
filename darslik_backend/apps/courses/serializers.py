@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from apps.users.serializers import UserProfileSerializer
-from .grading import public_options
+from .grading import public_options, public_pairs
 from .models import Category, Course, Module, Lesson, Enrollment, LessonProgress, Review, Certificate, Question, AnswerOption, QuizAttempt, SavedCourse, LessonResource, Homework, HomeworkResource, HomeworkSubmission, CourseInviteLink, EnrollmentRequest
 
 User = get_user_model()
@@ -232,10 +232,14 @@ class AnswerOptionSerializer(serializers.ModelSerializer):
 
 class QuestionSerializer(serializers.ModelSerializer):
     options = serializers.SerializerMethodField()
+    pairs = serializers.SerializerMethodField()
 
     class Meta:
         model = Question
-        fields = ['id', 'text', 'kind', 'order', 'options']
+        fields = ['id', 'text', 'kind', 'order', 'options', 'pairs']
+
+    def get_pairs(self, obj):
+        return public_pairs(obj)
 
     def get_options(self, obj):
         return public_options(obj)

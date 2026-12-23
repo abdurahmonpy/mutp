@@ -36,6 +36,7 @@
       <label>Narxi (so'm) <input name="price" type="number" min="0" value="0"><span class="hint">0 bo'lsa bepul. Tariflar "Mahsulotlar"da qo'shiladi.</span></label>
     </div>
     <label>Muqova <input type="file" name="thumbnail" accept="image/png,image/jpeg,image/webp"></label>
+    <label class="check"><input type="checkbox" id="sequential"> Darslar ketma-ket ochilsin (oldingisi tugamaguncha keyingisi yopiq)</label>
     <button class="btn">Saqlash</button>
   </form>
 
@@ -58,7 +59,7 @@
 <script>
 const slug = U.param('slug');
 const blockNames = { heading: 'Sarlavha', text: 'Matn', video: 'Video', audio: 'Audio', image: 'Rasm', file: 'Fayl', button: 'Tugma' };
-const kindNames = { single: 'Bitta javob', multiple: "Bir nechta javob", short: 'Qisqa javob', order: 'Tartiblash' };
+const kindNames = { single: 'Bitta javob', multiple: "Bir nechta javob", short: 'Qisqa javob', order: 'Tartiblash', match: 'Moslashtirish', blank: "Bo'shliq", long: 'Batafsil javob' };
 const statusNames = { draft: 'Qoralama', published: 'Sotuvda', review: 'Tekshiruvda', archived: 'Arxivda' };
 const path = `/courses/teacher/courses/${encodeURIComponent(slug || '')}`;
 let course, lesson, dirty = false;
@@ -76,6 +77,7 @@ async function loadCourse() {
   form.description.value = course.description;
   form.price.value = Math.round(course.price);
   if (course.category_id) form.category_id.value = course.category_id;
+  U.$('sequential').checked = course.sequential;
   U.$('status').textContent = statusNames[course.status] || '';
   U.$('publish').hidden = course.status === 'published';
   U.$('preview').href = `/course-detail.html?slug=${encodeURIComponent(slug)}`;
@@ -136,7 +138,7 @@ async function openLesson(id) {
 
 function blockHtml(b, i) {
   const body = b.type === 'heading' ? `<input data-f="text" value="${U.esc(b.text)}" placeholder="Sarlavha">`
-    : b.type === 'text' ? `<textarea data-f="text" placeholder="Matn">${U.esc(b.text)}</textarea>`
+    : b.type === 'text' ? `<textarea data-f="text" placeholder="Matn">${U.esc(b.text)}</textarea><span class="hint">**qalin**, *qiya*, qator boshida "- " ro'yxat qiladi.</span>`
     : `${b.type === 'file' || b.type === 'button' ? `<input data-f="text" value="${U.esc(b.text)}" placeholder="Tugmadagi yozuv">` : ''}
        <input data-f="url" value="${U.esc(b.url)}" placeholder="${b.type === 'video' ? 'YouTube yoki video havolasi' : 'https://…'}">
        ${b.type === 'video' || b.type === 'button' ? '' : `<input type="file" data-upload aria-label="${blockNames[b.type]} yuklash">`}`;
@@ -149,16 +151,20 @@ function blockHtml(b, i) {
 function questionHtml(q, i) {
   const choice = q.kind === 'single' || q.kind === 'multiple';
   const hint = { single: "To'g'ri javobni belgilang.", multiple: "Barcha to'g'ri javoblarni belgilang.",
-    short: "Qabul qilinadigan javoblar. Katta-kichik harf farqlanmaydi.", order: "Elementlarni to'g'ri tartibda yozing, o'quvchiga aralash chiqadi." }[q.kind];
+    short: "Qabul qilinadigan javoblar. Katta-kichik harf farqlanmaydi.", order: "Elementlarni to'g'ri tartibda yozing, o'quvchiga aralash chiqadi.",
+    match: "Har bir qatorga juftini yozing. O'quvchiga o'ng ustun aralash chiqadi.",
+    blank: "Matnda har bir bo'sh joyni ___ bilan belgilang va javoblarni shu tartibda yozing. Bir nechta to'g'ri javob: am|was",
+    long: "O'quvchi erkin javob yozadi, siz \"Amaliyot\" bo'limida tekshirasiz." }[q.kind];
   return `<fieldset class="form" data-question="${i}">
     <div class="block-head"><b>${i + 1}. ${kindNames[q.kind]}</b><button type="button" class="btn alt sm" data-remove="questions" aria-label="Savolni o'chirish">✕</button></div>
     <input data-f="text" value="${U.esc(q.text)}" placeholder="Savol matni">
     <span class="hint">${hint}</span>
     ${q.options.map((o, j) => `<div class="opt" data-option="${j}">
       ${choice ? `<input type="${q.kind === 'single' ? 'radio' : 'checkbox'}" name="q${i}" data-f="is_correct" ${o.is_correct ? 'checked' : ''} aria-label="To'g'ri javob">` : ''}
-      <input data-f="text" value="${U.esc(o.text)}" placeholder="${q.kind === 'order' ? j + 1 + '-element' : 'Variant'}">
+      <input data-f="text" value="${U.esc(o.text)}" placeholder="${q.kind === 'order' ? j + 1 + '-element' : q.kind === 'blank' ? j + 1 + "-bo'shliq javobi" : q.kind === 'match' ? 'Chap tomon' : 'Variant'}">
+      ${q.kind === 'match' ? `<input data-f="pair" value="${U.esc(o.pair)}" placeholder="Jufti">` : ''}
       <button type="button" class="btn alt sm" data-remove="options" aria-label="Variantni o'chirish">✕</button></div>`).join('')}
-    <button type="button" class="btn alt sm" data-add-option>+ Variant</button></fieldset>`;
+    ${q.kind === 'long' ? '' : '<button type="button" class="btn alt sm" data-add-option>+ Variant</button>'}</fieldset>`;
 }
 
 function drawEditor() {
@@ -194,6 +200,7 @@ function read() {
       const o = q.options[row.dataset.option];
       o.text = row.querySelector('[data-f=text]').value;
       o.is_correct = !!row.querySelector('[data-f=is_correct]')?.checked;
+      o.pair = row.querySelector('[data-f=pair]')?.value || '';
     });
   });
 }
@@ -213,7 +220,7 @@ U.$('editor').addEventListener('click', async (event) => {
   const block = button.closest('[data-block]')?.dataset.block;
   const qi = button.closest('[data-question]')?.dataset.question;
   if (d.addBlock) lesson.blocks.push({ type: d.addBlock, text: '', url: '' });
-  else if (d.addQuestion) lesson.questions.push({ kind: d.addQuestion, text: '', options: Array.from({ length: d.addQuestion === 'short' ? 1 : 2 }, () => ({ text: '', is_correct: false })) });
+  else if (d.addQuestion) lesson.questions.push({ kind: d.addQuestion, text: '', options: Array.from({ length: d.addQuestion === 'long' ? 0 : ['short', 'blank'].includes(d.addQuestion) ? 1 : 2 }, () => ({ text: '', is_correct: false })) });
   else if ('addOption' in d) lesson.questions[qi].options.push({ text: '', is_correct: false });
   else if (d.move) {
     const from = Number(block), to = from + Number(d.move);
@@ -257,6 +264,7 @@ U.$('editor').addEventListener('submit', async (event) => {
 
 U.onSubmit(U.$('info'), async (body) => {
   if (!body.get('thumbnail')?.size) body.delete('thumbnail');
+  body.set('sequential', U.$('sequential').checked);
   if (slug) {
     await API.patch(`${path}/update/`, body);
     U.toast('Saqlandi');

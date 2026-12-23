@@ -13,6 +13,10 @@
 .q label.opt:has(input:checked) { border-color: var(--accent); background: var(--primary-light); }
 .q label.opt input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 .q.right { border-color: var(--ok); } .q.wrong { border-color: var(--bad); }
+main ul { padding-left: 22px; }
+.blank { display: inline-block; width: 9em; margin: 4px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; }
+.toc span { display: block; padding: 8px 10px; color: var(--mute); }
 .sortable { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 12px; }
 .toc a { display: block; padding: 8px 10px; border-radius: 10px; text-decoration: none; color: var(--ink); }
 .toc a[aria-current=page] { background: var(--primary-light); color: var(--accent); font-weight: 600; }
@@ -35,9 +39,17 @@ function video(url) {
     : `<video class="media" src="${safe(url)}" controls controlsList="nodownload"></video>`;
 }
 
+// Oddiy format: **qalin**, *qiya*, "- " ro'yxat. Avval hammasi ekranlanadi.
+function format(text) {
+  return U.esc(text)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
+    .replace(/(?:^- .*(?:\n|$))+/gm, (list) => `<ul>${list.trim().split('\n').map((row) => `<li>${row.slice(2)}</li>`).join('')}</ul>`);
+}
+
 function block(b) {
   if (b.type === 'heading') return `<h2>${U.esc(b.text)}</h2>`;
-  if (b.type === 'text') return `<p style="white-space:pre-line">${U.esc(b.text)}</p>`;
+  if (b.type === 'text') return `<div style="white-space:pre-line">${format(b.text)}</div>`;
   if (b.type === 'video') return video(b.url);
   if (b.type === 'audio') return `<audio src="${safe(b.url)}" controls style="width:100%"></audio>`;
   if (b.type === 'image') return `<img src="${safe(b.url)}" alt="" style="border-radius:12px">`;
@@ -46,11 +58,17 @@ function block(b) {
 
 function question(q, n) {
   let body;
-  if (q.kind === 'short') body = `<input name="q${q.id}" placeholder="Javobingiz" autocomplete="off" aria-label="Javobingiz">`;
+  let title = U.esc(q.text);
+  if (q.kind === 'blank') {
+    title = title.replace(/_{3,}/g, '<input class="blank" aria-label="Bo\'sh joy" autocomplete="off">');
+    body = '';
+  } else if (q.kind === 'long') body = `<textarea name="q${q.id}" placeholder="Javobingizni yozing" aria-label="Javobingiz" required></textarea><span class="hint">Javobni ustoz tekshiradi.</span>`;
+  else if (q.kind === 'match') body = q.options.map((o) => `<div class="pair"><span>${U.esc(o.text)}</span><select data-left="${o.id}" aria-label="${U.esc(o.text)} jufti"><option value="">Tanlang</option>${q.pairs.map((p) => `<option>${U.esc(p)}</option>`).join('')}</select></div>`).join('');
+  else if (q.kind === 'short') body = `<input name="q${q.id}" placeholder="Javobingiz" autocomplete="off" aria-label="Javobingiz">`;
   else if (q.kind === 'order') body = `<span class="hint">Strelkalar bilan to'g'ri tartibga keltiring.</span><div class="q" data-order="${q.id}">${q.options.map((o) =>
     `<div class="sortable" data-id="${o.id}"><span>${U.esc(o.text)}</span><span class="btns"><button type="button" class="btn alt sm" data-move="-1" aria-label="Yuqoriga">↑</button><button type="button" class="btn alt sm" data-move="1" aria-label="Pastga">↓</button></span></div>`).join('')}</div>`;
   else body = q.options.map((o) => `<label class="opt"><input type="${q.kind === 'multiple' ? 'checkbox' : 'radio'}" name="q${q.id}" value="${o.id}"> ${U.esc(o.text)}</label>`).join('');
-  return `<fieldset class="q" data-q="${q.id}" data-kind="${q.kind}"><b>${n + 1}. ${U.esc(q.text)}</b>${q.kind === 'multiple' ? '<span class="hint">Bir nechta javob bo\'lishi mumkin.</span>' : ''}${body}</fieldset>`;
+  return `<fieldset class="q" data-q="${q.id}" data-kind="${q.kind}"><b>${n + 1}. ${title}</b>${q.kind === 'multiple' ? '<span class="hint">Bir nechta javob bo\'lishi mumkin.</span>' : ''}${body}</fieldset>`;
 }
 
 function answers() {
@@ -59,6 +77,9 @@ function answers() {
     const inputs = [...el.querySelectorAll('input')];
     const value = kind === 'order' ? [...el.querySelectorAll('[data-id]')].map((r) => Number(r.dataset.id))
       : kind === 'short' ? inputs[0].value
+      : kind === 'long' ? el.querySelector('textarea').value
+      : kind === 'blank' ? inputs.map((i) => i.value)
+      : kind === 'match' ? Object.fromEntries([...el.querySelectorAll('[data-left]')].map((s) => [s.dataset.left, s.value]))
       : kind === 'multiple' ? inputs.filter((i) => i.checked).map((i) => Number(i.value))
       : Number(inputs.find((i) => i.checked)?.value || 0);
     return [q, value];
@@ -83,18 +104,20 @@ async function load() {
       </div>
       ${l.questions.length ? `<form class="card form" id="quiz"><h2>Amaliy qism</h2>
         <p class="mute">O'tish uchun ${l.pass_percent}% kerak.${l.best_score !== null ? ` Eng yaxshi natijangiz: ${l.best_score}%.` : ''}${left !== null ? ` Qolgan urinish: ${Math.max(left, 0)}.` : ''}</p>
+        ${l.comment ? `<p class="note">Ustoz izohi: ${U.esc(l.comment)}</p>` : ''}
         ${!l.is_enrolled ? '<p class="note">Testni topshirish uchun kursga yoziling.</p>'
+          : l.pending ? '<p class="note">Javobingiz tekshirilmoqda. Natija xabarnomada keladi.</p>'
           : left !== null && left <= 0 ? '<p class="note">Urinishlar tugadi.</p>'
           : `${l.questions.map(question).join('')}<button class="btn ok">Tekshirish</button><p id="result" role="status"></p>`}
       </form>` : ''}
       <div class="btns">
         ${!l.questions.length && l.is_enrolled ? `<button class="btn ok" id="done" ${l.is_completed ? 'disabled' : ''}>${l.is_completed ? 'Tugatilgan' : 'Darsni tugatdim'}</button>` : ''}
-        ${next ? `<a class="btn" href="/learn.html?id=${next.id}">Keyingi dars →</a>` : ''}
+        ${next && !next.locked ? `<a class="btn" href="/learn.html?id=${next.id}">Keyingi dars →</a>` : ''}
         <a class="btn alt" href="/lesson.html?id=${l.id}&slug=${slug}">Muhokama va vazifalar</a>
       </div>
     </div>
     <nav class="card toc" aria-label="Kurs tarkibi">${l.modules.map((m) => `<p class="mute" style="margin-top:8px">${U.esc(m.title)}</p>${m.lessons.map((x) =>
-      `<a href="/learn.html?id=${x.id}" ${x.id === l.id ? 'aria-current="page"' : ''}>${x.done ? '✓ ' : ''}${U.esc(x.title)}</a>`).join('')}`).join('')}</nav>
+      x.locked ? `<span>🔒 ${U.esc(x.title)}</span>` : `<a href="/learn.html?id=${x.id}" ${x.id === l.id ? 'aria-current="page"' : ''}>${x.done ? '✓ ' : ''}${U.esc(x.title)}</a>`).join('')}`).join('')}</nav>
     </div>`;
 
   if (U.$('done')) U.$('done').onclick = async () => {
@@ -114,6 +137,7 @@ async function load() {
   });
   U.onSubmit(quiz, async () => {
     const { data } = await API.post(`/courses/lessons/${l.id}/quiz/submit/`, { answers: answers() });
+    if (data.pending) return load();
     data.results.forEach((r) => {
       const el = quiz.querySelector(`[data-q="${r.question_id}"]`);
       el.classList.toggle('right', r.is_correct);
@@ -128,7 +152,7 @@ async function load() {
 }
 
 if (U.requireAuth()) load().catch((e) => {
-  U.$('page').innerHTML = `<div class="empty">${U.esc(e.status === 403 ? "Bu dars yopiq. Avval kursga yoziling." : e.message)}<br><a class="btn" href="/courses.html">Kurslar</a></div>`;
+  U.$('page').innerHTML = `<div class="empty">${U.esc(e.message)}<br><a class="btn" href="/courses.html">Kurslar</a></div>`;
 });
 </script>
 </body>

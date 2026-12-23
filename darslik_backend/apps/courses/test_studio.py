@@ -56,3 +56,48 @@ class StudioTests(APITestCase):
         self.assertEqual(right.data['data']['score'], 100)
         self.assertTrue(LessonProgress.objects.get().is_completed)
         self.assertEqual(self.client.post(submit, {'answers': answers}, format='json').status_code, 400)
+
+    def test_match_and_blank_are_graded_without_leaking_answers(self):
+        rows = [{'kind': 'match', 'text': 'm', 'options': [{'text': 'cat', 'pair': 'mushuk'}, {'text': 'dog', 'pair': 'it'}]},
+                {'kind': 'blank', 'text': 'I ___ a ___.', 'options': [{'text': 'am|was'}, {'text': 'teacher'}]}]
+        self.assertEqual(self.save(questions=rows).status_code, 200)
+        self.client.force_authenticate(self.student)
+        data = self.client.get(f'/api/v1/courses/learn/lessons/{self.lesson.pk}/').data['data']
+        match, blank = data['questions']
+        self.assertEqual(match['pairs'], ['it', 'mushuk'])
+        self.assertEqual(blank['options'], [])
+        q = self.lesson.questions.get(kind='match')
+        answers = {match['id']: {str(o.pk): o.pair for o in q.options.all()}, blank['id']: ['was', 'Teacher']}
+        result = self.client.post(f'/api/v1/courses/lessons/{self.lesson.pk}/quiz/submit/', {'answers': answers}, format='json')
+        self.assertEqual(result.data['data']['score'], 100)
+
+    def test_long_answer_waits_for_the_teacher(self):
+        self.assertEqual(self.save(questions=[{'kind': 'long', 'text': 'Yozing', 'options': []}]).status_code, 200)
+        question = self.lesson.questions.get()
+        url = f'/api/v1/courses/lessons/{self.lesson.pk}/quiz/submit/'
+        self.client.force_authenticate(self.student)
+        body = {'answers': {question.pk: 'Mening javobim'}}
+        self.assertTrue(self.client.post(url, body, format='json').data['data']['pending'])
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 400)
+        self.client.patch(f'/api/v1/courses/lessons/{self.lesson.pk}/progress/', {'is_completed': True}, format='json')
+        self.assertFalse(LessonProgress.objects.filter(is_completed=True).exists())
+
+        self.client.force_authenticate(self.other)
+        attempt = self.lesson.quiz_attempts.get()
+        review = f'/api/v1/courses/studio/reviews/{attempt.pk}/'
+        self.assertEqual(self.client.post(review, {'marks': {question.pk: True}}, format='json').status_code, 404)
+        self.client.force_authenticate(self.teacher)
+        done = self.client.post(review, {'marks': {str(question.pk): True}, 'comment': 'Zo\'r'}, format='json')
+        self.assertEqual(done.data['data']['score'], 100)
+        self.assertTrue(LessonProgress.objects.get().is_completed)
+
+    def test_sequential_course_opens_lessons_one_by_one(self):
+        course = self.lesson.module.course
+        course.sequential = True
+        course.save()
+        second = Lesson.objects.create(module=self.lesson.module, title='d2', order=2)
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.get(f'/api/v1/courses/learn/lessons/{second.pk}/').status_code, 403)
+        self.assertEqual(self.client.patch(f'/api/v1/courses/lessons/{second.pk}/progress/', {'is_completed': True}, format='json').status_code, 403)
+        self.client.patch(f'/api/v1/courses/lessons/{self.lesson.pk}/progress/', {'is_completed': True}, format='json')
+        self.assertEqual(self.client.get(f'/api/v1/courses/learn/lessons/{second.pk}/').status_code, 200)

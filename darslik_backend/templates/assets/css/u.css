@@ -66,7 +66,7 @@ footer { padding: 32px 0 48px; color: var(--mute); font-size: .9rem; }
 .form label { display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: .92rem; }
 .form label.check { flex-direction: row; align-items: center; gap: 8px; }
 input, select, textarea { font: inherit; color: var(--ink); background: var(--paper); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
-input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+input[type=checkbox], input[type=radio] { flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
 input[type=range] { padding: 0; border: 0; accent-color: var(--accent); }
 textarea { resize: vertical; min-height: 96px; }
 .hint { font-weight: 400; color: var(--mute); font-size: .82rem; }

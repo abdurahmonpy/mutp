@@ -27,6 +27,7 @@
     <div class="list" id="courseList"></div>
   </div>
   <div data-view="homework">
+    <div class="list" id="reviewList" style="margin-bottom:24px"></div>
     <div class="list" id="homeworkList"></div>
     <div class="list" id="submissionList" style="margin-top:24px"></div>
   </div>
@@ -184,6 +185,29 @@ async function loadHomework() {
       <button class="btn alt sm" data-hw="${h.id}">Javoblar</button></div>`).join('')
     || '<div class="empty">Vazifalar kurs tahrirlash sahifasida qo\'shiladi.</div>';
 }
+async function loadReviews() {
+  const { data } = await API.get('/courses/studio/reviews/');
+  U.$('reviewList').innerHTML = data.length ? `<h2>Tekshirilmagan javoblar (${data.length})</h2>` + data.map((r) => `
+    <form class="card form" data-review="${r.id}">
+      <div><b>${U.esc(r.student)}</b><div class="mute">${U.esc(r.course)} · ${U.esc(r.lesson)}</div></div>
+      ${r.answers.map((a) => `<fieldset class="form"><b>${U.esc(a.question)}</b><p style="white-space:pre-line">${U.esc(a.answer)}</p>
+        <label class="check"><input type="radio" name="${a.id}" value="1" required> Qabul qilindi</label>
+        <label class="check"><input type="radio" name="${a.id}" value="0"> Qabul qilinmadi</label></fieldset>`).join('')}
+      <label>Izoh <input name="comment" maxlength="1000"></label>
+      <button class="btn sm">Baholash</button>
+    </form>`).join('') : '';
+}
+U.$('reviewList').onsubmit = async (event) => {
+  event.preventDefault();
+  const { comment, ...rows } = Object.fromEntries(new FormData(event.target));
+  const marks = Object.fromEntries(Object.entries(rows).map(([id, value]) => [id, value === '1']));
+  try {
+    const result = await API.post(`/courses/studio/reviews/${event.target.dataset.review}/`, { marks, comment });
+    U.toast(result.message);
+    await loadReviews();
+  } catch (e) { U.toast(e.message, true); }
+};
+
 let openHomework;
 async function loadSubmissions(id) {
   openHomework = id;
@@ -269,7 +293,7 @@ U.$('share').onclick = () => shop && navigator.clipboard.writeText(link())
   try {
     showShop((await API.get('/shop/me/')).data);
     await Promise.all([loadOrders(), loadStudents()]);
-    if (shop.is_verified) await Promise.all([loadCourses(), loadRequests(), loadHomework()]);
+    if (shop.is_verified) await Promise.all([loadCourses(), loadRequests(), loadHomework(), loadReviews()]);
     else U.$('courseList').innerHTML = '<div class="empty">Kurslar hisob tasdiqlangach ochiladi.</div>';
   } catch (e) { U.toast(e.message, true); }
 })();

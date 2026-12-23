@@ -56,6 +56,8 @@ urlpatterns = [
     # Konstruktor va dars sahifasi
     path('studio/lessons/<int:pk>/', studio.StudioLessonView.as_view()),
     path('studio/modules/<int:pk>/', studio.StudioModuleView.as_view()),
+    path('studio/reviews/', studio.StudioReviewsView.as_view()),
+    path('studio/reviews/<int:pk>/', studio.StudioReviewView.as_view()),
     path('studio/upload/', studio.StudioUploadView.as_view()),
     path('learn/lessons/<int:pk>/', studio.LearnLessonView.as_view()),
 

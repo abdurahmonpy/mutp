@@ -27,5 +27,5 @@ tasdiqlaydi va kurs ochiladi. Platforma pulni ushlamaydi, to'lov tizimi shartnom
 - `builder.html`: kurs ma'lumoti, modullar, blokli darslar (sarlavha, matn, video, audio, rasm, fayl, tugma), nashr etish.
 - Test turlari: bitta javob, bir nechta javob, qisqa javob, tartiblash. O'tish balli va urinishlar soni sozlanadi.
 - `learn.html`: o'quvchining dars sahifasi. Javoblar serverda tekshiriladi, to'g'ri javoblar brauzerga yuborilmaydi.
-- Hali yo'q: matnni formatlash, moslashtirish va bo'shliq to'ldirish savollari, ustoz tekshiradigan batafsil javob, "oldingi dars tugamaguncha yopiq" sozlamasi.
+- Keyin qo'shildi: moslashtirish, bo'shliq to'ldirish, ustoz tekshiradigan batafsil javob, darslarni ketma-ket ochish, matnda oddiy format.
 - Vazifa, muhokama va taklif havolalari hozircha eski sahifalarda (`lesson.html`, `create-course.html`).

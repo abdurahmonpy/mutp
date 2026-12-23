@@ -36,6 +36,7 @@ from .serializers import (
 import logging
 from django.db import DatabaseError, transaction
 from .grading import is_correct
+from .permissions import is_locked
 
 logger = logging.getLogger(__name__)
 
@@ -248,9 +249,13 @@ class LessonProgressUpdateView(APIView):
             defaults={'watched_seconds': 0}
         )
 
+        if is_locked(enrollment, lesson):
+            return error_response(message="Avval oldingi darsni tugating", status_code=403)
+
         was_completed = progress.is_completed if not created else False
         is_completed = request.data.get('is_completed', None)
-        if is_completed is not None:
+        # Testli dars faqat test topshirilganda tugaydi
+        if is_completed is not None and not lesson.questions.exists():
             progress.is_completed = bool(is_completed)
 
         # Cache dynamic addition seconds for analytics logs (e.g. diff seconds)
@@ -361,10 +366,21 @@ class LessonQuizSubmitView(APIView):
         if lesson.max_attempts and used >= lesson.max_attempts:
             return error_response(message="Urinishlar tugadi", status_code=400)
 
+        attempts = QuizAttempt.objects.filter(student=request.user, lesson=lesson)
+        if attempts.filter(pending=True).exists():
+            return error_response(message="Javobingiz hali tekshirilmoqda", status_code=400)
+
         correct_count = 0
         results = []
+        long_answers = []
 
         for q in questions.prefetch_related('options'):
+            if q.kind == 'long':
+                text = str(answers.get(str(q.id)) or '').strip()[:5000]
+                if not text:
+                    return error_response(message="Batafsil javobni yozing", status_code=400)
+                long_answers.append({'id': q.id, 'question': q.text, 'answer': text})
+                continue
             right = is_correct(q, answers.get(str(q.id)))
             correct_count += right
             result = {"question_id": q.id, "is_correct": right}
@@ -373,6 +389,13 @@ class LessonQuizSubmitView(APIView):
                 option = next((o for o in q.options.all() if o.is_correct), None)
                 result["correct_option_id"] = option.id if option else None
             results.append(result)
+
+        if long_answers:
+            QuizAttempt.objects.create(
+                student=request.user, lesson=lesson, score=0, pending=True,
+                review={'correct': correct_count, 'total': total, 'answers': long_answers})
+            return success_response(data={'pending': True, 'results': results},
+                                    message="Javobingiz ustozga yuborildi")
 
         score = (correct_count / total) * 100.0
         is_passed = score >= lesson.pass_percent
@@ -638,7 +661,8 @@ class CourseCreateView(APIView):
             thumbnail=thumbnail,
             is_private=is_private,
             require_approval=require_approval,
-            max_students=max_students
+            max_students=max_students,
+            sequential=str(request.data.get('sequential')).lower() in ('true', '1')
         )
 
         serializer = CourseDetailSerializer(course, context={'request': request})
@@ -680,6 +704,8 @@ class CourseUpdateView(APIView):
             course.learning_outcomes = request.data['learning_outcomes']
         if 'preview_video_url' in request.data:
             course.preview_video_url = request.data['preview_video_url']
+        if 'sequential' in request.data:
+            course.sequential = str(request.data['sequential']).lower() in ('true', '1')
 
         thumbnail = request.FILES.get('thumbnail')
         if thumbnail:
@@ -701,7 +727,8 @@ class TeacherCourseDetailView(APIView):
 
         data = dict(CourseDetailSerializer(course, context={'request': request}).data)
         data.update(status=course.status, category_id=course.category_id, is_private=course.is_private,
-                    require_approval=course.require_approval, max_students=course.max_students)
+                    require_approval=course.require_approval, max_students=course.max_students,
+                    sequential=course.sequential)
         return success_response(data=data, message="Kurs ma'lumotlari")
 
     def delete(self, request, slug):

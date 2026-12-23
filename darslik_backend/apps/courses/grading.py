@@ -18,6 +18,12 @@ def is_correct(question, answer):
     options = list(question.options.all())
     if answer in (None, '', []) or not options:
         return False
+    if question.kind == 'match':
+        return isinstance(answer, dict) and all(_norm(answer.get(str(o.id), '')) == _norm(o.pair) for o in options)
+    if question.kind == 'blank':
+        rows = sorted(options, key=lambda o: o.position)
+        return isinstance(answer, list) and len(answer) == len(rows) and all(
+            _norm(given) in {_norm(v) for v in o.text.split('|') if v.strip()} for given, o in zip(answer, rows))
     if question.kind == 'short':
         return _norm(answer) in {_norm(o.text) for o in options}
     if question.kind == 'order':
@@ -31,6 +37,13 @@ def is_correct(question, answer):
 
 def public_options(question):
     """O'quvchiga ko'rinadigan variantlar: qisqa javobda hech narsa, tartiblashda aralash."""
-    if question.kind == 'short':
+    if question.kind in ('short', 'blank', 'long'):
         return []
     return [{'id': o.id, 'text': o.text} for o in sorted(question.options.all(), key=lambda o: o.id)]
+
+
+def public_pairs(question):
+    """Moslashtirishning o'ng ustuni, alifbo tartibida."""
+    if question.kind != 'match':
+        return []
+    return sorted(o.pair for o in question.options.all())

@@ -1,68 +1,78 @@
 import Link from 'next/link'
-import { headers } from 'next/headers'
-import { approveOrder, gradeAttempt } from './actions'
-import { Copy, Form } from '@/components/form'
-import { Inbox } from '@/components/inbox'
-import { RejectOrder } from '@/components/teacher'
-import { requireSchool } from '@/lib/auth'
-import { revenue } from '@/lib/core/commerce'
-import { pendingAttempts } from '@/lib/core/learning'
+import { Bars } from '@/components/charts'
+import { Avatar, Blank, Delta, Head, toBars } from '@/components/desk-ui'
+import { Copy } from '@/components/form'
+import { Icon } from '@/components/icons'
+import { requireDesk } from '@/lib/auth'
+import { revenueByDay, totals } from '@/lib/core/stats'
 import { getDb } from '@/lib/db'
-import { day, showPhone, som, tashkent, time } from '@/lib/format'
-import { schoolCourses, schoolOrders, studentCount } from '@/lib/queries'
-import { files } from '@/lib/schema'
-import { inArray } from 'drizzle-orm'
+import { origin } from '@/lib/desk'
+import { day, som, tashkent } from '@/lib/format'
+import { queue, schoolCourses, schoolStudents } from '@/lib/queries'
+
+const money = (n: number) => n ? som(n) : '0 soʻm'
 
 export default async function Today() {
-  const { user, school } = await requireSchool()
-  const db = await getDb()
-  const now = tashkent(new Date())
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 5 * 3600_000)
-  const [orders, answers, money, students, courses, h] = await Promise.all([
-    schoolOrders(school.id, ['pending']), pendingAttempts(db, user.id), revenue(db, school.id, monthStart),
-    studentCount(school.id), schoolCourses(school.id, true), headers()])
-  const mimes = new Map(orders.length ? (await db.select({ id: files.id, mime: files.mime }).from(files).where(inArray(files.id, orders.map(o => o.order.receiptId)))).map(f => [f.id, f.mime]) : [])
-  const url = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}/u/${school.handle}`
-  const live = courses.some(c => c.status === 'published')
-  const setup = [
-    { done: !!school.cardNumber, text: 'Toʻlov kartangizni kiriting', href: '/ustoz/maktab' },
-    { done: courses.some(c => c.lessons > 0), text: 'Kurs yarating va birinchi darsni qoʻshing', href: '/ustoz/kurslar' },
-    { done: school.approved, text: 'Maktab tasdiqlanishini kuting. Buni biz qilamiz', href: null },
-    { done: live, text: 'Kursni sotuvga chiqaring', href: '/ustoz/kurslar' },
+  const { user, school, role, can } = await requireDesk()
+  const db = await getDb(), scope = { schoolId: school.id }
+  const [q, courses, students, sum, byDay, host] = await Promise.all([
+    queue(school.id), schoolCourses(school.id, true), schoolStudents(school.id), totals(db, scope, 30), can('sales') ? revenueByDay(db, scope, 30) : [], origin()])
+  const hour = tashkent(new Date()).getUTCHours()
+  const hello = hour < 11 ? 'Xayrli tong' : hour < 18 ? 'Assalomu alaykum' : 'Xayrli kech'
+  const url = `${host}/u/${school.handle}`
+  const first = courses.at(-1)
+  const steps = [
+    { done: courses.length > 0, text: 'Kurs yarating', hint: 'Nomini yozsangiz bas, qolganini keyin toʻldirasiz', href: '/ustoz/kurslar' },
+    { done: courses.some(c => c.lessons > 0), text: 'Birinchi darsni qoʻshing', hint: 'Video, matn, fayl yoki test', href: first ? `/ustoz/kurslar/${first.id}` : '/ustoz/kurslar' },
+    { done: courses.some(c => c.price !== null), text: 'Narxni belgilang', hint: 'Bepul ham boʻlishi mumkin', href: first ? `/ustoz/kurslar/${first.id}/narx` : '/ustoz/kurslar' },
+    { done: !!school.cardNumber, text: 'Toʻlov kartangizni kiriting', hint: 'Oʻquvchi pulni shu kartaga oʻtkazadi', href: '/ustoz/maktab/tolov' },
+    { done: school.approved, text: 'Maktab tasdiqlanadi', hint: 'Buni Ustozxona jamoasi qiladi', href: null },
+    { done: courses.some(c => c.status === 'published'), text: 'Kursni sotuvga chiqaring', hint: 'Shundan keyin havolani ulashasiz', href: first ? `/ustoz/kurslar/${first.id}` : '/ustoz/kurslar' },
   ]
-  const idle = !orders.length && !answers.length
+  const left = role === 'owner' ? steps.filter(s => !s.done).length : 0
+  const work = [
+    can('sales') && { n: q.receipts, text: 'chek tasdiqlashni kutmoqda', icon: 'wallet' as const, href: '/ustoz/tekshirish' },
+    { n: q.works, text: 'topshiriq bahoni kutmoqda', icon: 'quiz' as const, href: '/ustoz/tekshirish?tur=ishlar' },
+    { n: q.questions, text: 'savolga javob berilmagan', icon: 'text' as const, href: '/ustoz/tekshirish?tur=savollar' },
+  ].filter(w => w !== false).filter(w => w.n > 0)
+  const stalled = students.filter(s => s.state === 'stalled')
   return <>
-    <div className="stack tight"><p className="mute">{day(new Date())}</p>
-      <h1>{idle ? (live ? 'Kutayotgan ish yoʻq' : 'Maktabni ishga tushiramiz') : `${orders.length + answers.length} ta ish sizni kutmoqda`}</h1></div>
+    <Head title={`${hello}, ${user.name.split(' ')[0]}`} hint={day(new Date())}>
+      {can('content') && courses.length > 0 && <Link href="/ustoz/kurslar" className="btn line sm">Kurslarni ochish</Link>}
+    </Head>
 
-    {setup.some(x => !x.done) && <ol className="list">{setup.map((x, i) => <li key={i} className="row between">
-      <span className="row"><span className="display num" style={{ fontSize: '1.3rem', width: 24, color: x.done ? 'var(--mute)' : 'var(--anor)' }}>{i + 1}</span>
-        <span className={x.done ? 'mute' : ''}>{x.text}</span></span>
-      {x.done ? <span className="tag ok">Tayyor</span> : x.href ? <Link href={x.href} className="btn line sm">Ochish</Link> : <span className="tag warn">Kutilmoqda</span>}</li>)}</ol>}
+    {left > 0 && <section className="card stack">
+      <div className="row between"><h2>Maktabni ishga tushirish</h2><span className="mute small">{steps.length} qadamdan {steps.length - left} tasi tayyor</span></div>
+      <ol className="todo">{steps.map(s => <li key={s.text}><span className={`ring${s.done ? ' on' : ''}`}>{s.done && <Icon name="check" size={14} />}</span>
+        <div className="grow"><p className={s.done ? 'mute' : ''}><strong>{s.text}</strong></p>{!s.done && <p className="mute small">{s.hint}</p>}</div>
+        {!s.done && (s.href ? <Link href={s.href} className="btn line sm">Ochish</Link> : <span className="tag warn">Kutilmoqda</span>)}</li>)}</ol>
+    </section>}
 
-    <Inbox userId={user.id} skip="/ustoz" />
+    {can('sales') && <div className="kpis">
+      <div><span className="k">30 kunlik tushum</span><span className="v">{money(sum.amount)}</span><Delta now={sum.amount} before={sum.amountPrev} days={30} /></div>
+      <div><span className="k">Sotuvlar</span><span className="v">{sum.sales}</span><Delta now={sum.sales} before={sum.salesPrev} days={30} /></div>
+      <div><span className="k">Yangi yozilganlar</span><span className="v">{sum.joined}</span><Delta now={sum.joined} before={sum.joinedPrev} days={30} /></div>
+      <Link href="/ustoz/oquvchilar"><span className="k">Jami oʻquvchi</span><span className="v">{sum.students}</span><span className="delta">{sum.active} tasi 30 kun ichida kirgan</span></Link>
+    </div>}
 
-    {orders.length > 0 && <section className="stack"><div className="stack tight"><h2>Cheklar</h2><p className="mute">Tasdiqlashdan oldin pul kartangizga tushganini bank ilovangizda koʻring.</p></div>
-      <ul className="list">{orders.map(({ order: o, title, student, phone }) => <li key={o.id} className="receipt">
-        <a className="thumb" href={`/f/${o.receiptId}`} target="_blank" rel="noopener" aria-label={`${student} yuborgan chekni ochish`}>
-          {mimes.get(o.receiptId)?.startsWith('image/') ? <img src={`/f/${o.receiptId}`} alt="" /> : 'PDF'}</a>
-        <div className="stack tight"><p className="row" style={{ gap: '2px 14px' }}><span className="price">{som(o.amount)}</span><strong>{student}</strong></p>
-          <p className="small mute">{title}, “{o.tariffName}”. {day(o.createdAt)}, {time(o.createdAt)}. <a href={`tel:+${phone}`}>{showPhone(phone)}</a></p></div>
-        <div className="row"><Form action={approveOrder.bind(null, o.id)} submit="Tasdiqlash" button="btn sm" confirm={`${som(o.amount)} kartangizga tushganini koʻrdingizmi? Tasdiqlasangiz, kurs darhol ochiladi.`} /><RejectOrder id={o.id} student={student} /></div>
-      </li>)}</ul></section>}
-
-    {answers.length > 0 && <section className="stack"><h2>Tekshiriladigan javoblar</h2>
-      {answers.map(({ attempt: a, student, lesson, course }) => <Form key={a.id} action={gradeAttempt.bind(null, a.id, a.longAnswers.map(x => x.id))} submit="Bahoni yuborish" button="btn" className="panel stack">
-        <p><strong>{student}</strong> <span className="mute">{course}, {lesson}</span></p>
-        {a.longAnswers.map(x => <fieldset key={x.id} className="stack"><legend className="mute" style={{ marginBottom: 8, whiteSpace: 'pre-line' }}>{x.question}</legend>
-          <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{x.answer}</p>
-          <div className="row" style={{ gap: 24 }}><label className="check"><input type="radio" name={`m-${x.id}`} value="ha" required /><span>Qabul</span></label><label className="check"><input type="radio" name={`m-${x.id}`} value="yoq" required /><span>Qabul emas</span></label></div></fieldset>)}
-        <label className="field"><span>Izoh</span><textarea className="in" name="comment" maxLength={1000} style={{ minHeight: 70 }} placeholder="Nima yaxshi, nimani tuzatish kerak" /></label>
-      </Form>)}</section>}
-
-    {live && <>
-      <dl className="facts"><div><dt>Shu oy tushum</dt><dd>{money.month ? som(money.month) : '0 soʻm'}</dd></div><div><dt>Jami tushum</dt><dd>{money.total ? som(money.total) : '0 soʻm'}</dd></div><div><dt>Sotuv</dt><dd>{money.sales}</dd></div><div><dt>Oʻquvchi</dt><dd>{students}</dd></div></dl>
-      <section className="stack"><h2>Maktab havolasi</h2><div className="row"><span style={{ overflowWrap: 'anywhere' }}>{url}</span><Copy text={url}>Nusxalash</Copy></div><p className="mute">Uni Telegram kanalingiz va Instagram profilingizga qoʻying.</p></section>
-    </>}
+    <div className="cols">
+      <div className="stack" style={{ gap: 22 }}>
+        <section className="card stack"><h2>Sizni kutayotgan ishlar</h2>
+          {work.length ? <ul className="todo">{work.map(w => <li key={w.text}><Icon name={w.icon} /><p className="grow"><strong className="num">{w.n} ta</strong> {w.text}</p><Link href={w.href} className="btn sm">Tekshirish</Link></li>)}</ul>
+            : <p className="mute">Hammasi tekshirilgan. Yangi {can('sales') ? 'chek, topshiriq' : 'topshiriq'} yoki savol kelsa shu yerda chiqadi.</p>}
+        </section>
+        {can('sales') && <section className="card stack"><div className="row between"><h2>Tushum, 30 kun</h2><Link href="/ustoz/statistika" className="link small">Toʻliq statistika</Link></div>
+          <Bars data={toBars(byDay)} title="30 kunlik tushum" money /></section>}
+      </div>
+      <div className="stack" style={{ gap: 22 }}>
+        <section className="card stack"><div className="stack tight"><h2>Eslatib qoʻyish kerak</h2><p className="mute small">Bir haftadan beri dars ochmaganlar</p></div>
+          {stalled.length ? <><ul className="todo">{stalled.slice(0, 5).map(s => <li key={s.id}><Avatar name={s.name} /><div className="grow"><Link href={`/ustoz/oquvchilar/${s.id}`}><strong>{s.name}</strong></Link><p className="mute small">{s.title}, {s.percent}%</p></div></li>)}</ul>
+            <Link href={can('news') ? '/ustoz/xabarlar?kimga=stalled' : '/ustoz/oquvchilar?holat=stalled'} className="btn line sm">{can('news') ? `${stalled.length} kishiga xabar yozish` : 'Hammasini koʻrish'}</Link></>
+            : <p className="mute">Toʻxtab qolgan oʻquvchi yoʻq.</p>}
+        </section>
+        {school.approved && <section className="card stack"><h2>Maktab havolasi</h2><p className="quote small">{url}</p><div className="row"><Copy text={url}>Nusxalash</Copy><a className="btn line sm" href={`https://t.me/share/url?url=${encodeURIComponent(`${url}?manba=telegram`)}`} target="_blank" rel="noopener">Telegramda ulashish</a></div></section>}
+      </div>
+    </div>
+    {!can('sales') && !students.length && <div className="card"><Blank icon="people" title="Hali oʻquvchi yoʻq" /></div>}
   </>
 }

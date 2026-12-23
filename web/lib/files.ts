@@ -5,29 +5,10 @@ import path from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { UserError } from './errors.ts'
+import { tooBig } from './file-rules.ts'
 
 const dir = () => path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR ?? '.data/files')
 const pathOf = (id: string) => path.join(/*turbopackIgnore: true*/ dir(), id)
-
-// HTML va SVG ataylab yo'q: ular sayt nomidan skript ishga tushirishi mumkin
-const TYPES: Record<string, string> = {
-  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
-  mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav',
-  pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain; charset=utf-8',
-  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-}
-const MB = 1024 * 1024
-
-export function checkType(name: string, access: 'public' | 'course' | 'receipt') {
-  const mime = TYPES[name.split('.').pop()?.toLowerCase() ?? '']
-  const image = mime?.startsWith('image/')
-  if (!mime || (access === 'public' && !image) || (access === 'receipt' && !image && mime !== 'application/pdf'))
-    throw new UserError(access === 'receipt' ? 'Chek JPG, PNG, WEBP yoki PDF boʻlsin.' : access === 'public' ? 'JPG, PNG yoki WEBP rasm tanlang.' : 'Bu turdagi faylni yuklab boʻlmaydi.')
-  const max = access === 'receipt' ? 8 * MB : image ? 10 * MB : mime.startsWith('video/') ? 500 * MB : 50 * MB
-  return { mime, max }
-}
 
 const starts = (b: Buffer, at: number, s: string) => b.subarray(at, at + s.length).toString('latin1') === s
 function looksRight(b: Buffer, mime: string) {
@@ -48,7 +29,7 @@ export async function saveFile(id: string, body: ReadableStream, mime: string, m
   const meter = new Transform({
     transform(chunk, _, done) {
       size += chunk.length
-      done(size > max ? new UserError(`Fayl ${Math.round(max / MB)} MB dan oshmasin.`) : null, chunk)
+      done(size > max ? tooBig(max) : null, chunk)
     },
   })
   try {

@@ -1,11 +1,13 @@
 'use client'
 import { useState, type ReactNode } from 'react'
-import type { Answer, Answers, PublicQuestion } from '@/lib/quiz'
+import { byTeacher, type Answer, type Answers, type PublicQuestion } from '@/lib/quiz'
+import { FileDrop } from './form'
+import { Icon } from './icons'
 
 export type QuizResult = { results: Record<string, boolean | null>; summary: ReactNode; passed?: boolean }
 
-export function Quiz({ questions, submit, retry = true }: {
-  questions: PublicQuestion[]; submit: (a: Answers) => Promise<QuizResult | { error: string }>; retry?: boolean
+export function Quiz({ questions, submit, retry = true, lessonId }: {
+  questions: PublicQuestion[]; submit: (a: Answers) => Promise<QuizResult | { error: string }>; retry?: boolean; lessonId?: number
 }) {
   const initial = () => Object.fromEntries(questions.filter(q => q.kind === 'order').map(q => [q.id, q.options.map(o => o.id)])) as Answers
   const [answers, setAnswers] = useState<Answers>(initial)
@@ -30,7 +32,7 @@ export function Quiz({ questions, submit, retry = true }: {
         return (
           <fieldset key={q.id} className="q" disabled={!!result}>
             {q.kind !== 'blank' && <legend>{questions.length > 1 && `${i + 1}. `}{q.text}</legend>}
-            <Field q={q} n={questions.length > 1 ? `${i + 1}. ` : ''} value={answers[q.id]} set={a => set(q.id, a)} />
+            <Field q={q} lessonId={lessonId} n={questions.length > 1 ? `${i + 1}. ` : ''} value={answers[q.id]} set={a => set(q.id, a)} />
             {typeof verdict === 'boolean' && <p className={`verdict ${verdict ? 'ok' : 'bad'}`}>{verdict ? 'Toʻgʻri' : 'Notoʻgʻri'}</p>}
           </fieldset>
         )
@@ -41,12 +43,12 @@ export function Quiz({ questions, submit, retry = true }: {
           {result.summary}
           {retry && !result.passed && <div><button type="button" className="btn line" onClick={() => { setResult(null); setAnswers(initial()) }}>Qayta urinish</button></div>}
         </div>
-      ) : <div><button className="btn" disabled={busy}>{busy ? 'Yuborilmoqda' : questions.some(q => q.kind === 'long') ? 'Ustozga yuborish' : 'Javobni tekshirish'}</button></div>}
+      ) : <div><button className="btn" disabled={busy}>{busy ? 'Yuborilmoqda' : questions.some(q => byTeacher(q.kind)) ? 'Ustozga yuborish' : 'Javobni tekshirish'}</button></div>}
     </form>
   )
 }
 
-function Field({ q, n, value, set }: { q: PublicQuestion; n: string; value?: Answer; set: (a: Answer) => void }) {
+function Field({ q, n, value, set, lessonId }: { q: PublicQuestion; lessonId?: number; n: string; value?: Answer; set: (a: Answer) => void }) {
   const list = Array.isArray(value) ? value : []
   const map = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
   switch (q.kind) {
@@ -61,6 +63,7 @@ function Field({ q, n, value, set }: { q: PublicQuestion; n: string; value?: Ans
       </div>)
     case 'short': return <input className="in" aria-label="Javobingiz" required value={(value as string) ?? ''} onChange={e => set(e.target.value)} />
     case 'long': return <textarea className="in" aria-label="Javobingiz" required rows={6} value={(value as string) ?? ''} onChange={e => set(e.target.value)} placeholder="Javobingizni yozing. Uni ustoz tekshiradi." />
+    case 'file': return <FileDrop access="work" lesson={lessonId} accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt,image/*,audio/*,video/*" label="Faylni tanlang" hint="Rasm, hujjat, audio yoki video. Video 100 MB gacha" onUploaded={f => set(f.id)} />
     case 'match': return (
       <div className="pairs">{q.options.map(o => (
         <label key={o.id}><span>{o.text}</span>
@@ -92,7 +95,4 @@ function Field({ q, n, value, set }: { q: PublicQuestion; n: string; value?: Ans
   }
 }
 
-export const Arrow = ({ up }: { up?: boolean }) => (
-  <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><path d={up ? 'M9 15V3M4 8l5-5 5 5' : 'M9 3v12M4 10l5 5 5-5'} /></svg>
-)
-export const Cross = () => <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><path d="M4 4l10 10M14 4L4 14" /></svg>
+const Arrow = ({ up }: { up?: boolean }) => <Icon name={up ? 'up' : 'down'} size={18} />

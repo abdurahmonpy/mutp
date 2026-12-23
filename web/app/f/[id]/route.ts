@@ -2,7 +2,9 @@ import { and, eq, sql } from 'drizzle-orm'
 import { currentUser } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { readFile } from '@/lib/files'
-import { courses, enrollments, files, lessons, modules, schools } from '@/lib/schema'
+import { can } from '@/lib/roles'
+import { isActive } from '@/lib/core/people'
+import { courses, enrollments, files, lessons, members, modules, schools } from '@/lib/schema'
 
 type FileRow = typeof files.$inferSelect
 
@@ -12,14 +14,19 @@ async function mayRead(file: FileRow) {
   if (user && (user.id === file.ownerId || user.role === 'admin')) return true
   if (!file.courseId) return false
   const db = await getDb()
-  const [course] = await db.select({ ownerId: schools.ownerId, status: courses.status }).from(courses)
+  const [course] = await db.select({ ownerId: schools.ownerId, schoolId: schools.id, status: courses.status }).from(courses)
     .innerJoin(schools, eq(schools.id, courses.schoolId)).where(eq(courses.id, file.courseId))
   if (user && course?.ownerId === user.id) return true
-  if (file.access === 'receipt') return false
+  if (user && course) {
+    const [m] = await db.select().from(members).where(and(eq(members.schoolId, course.schoolId), eq(members.userId, user.id)))
+    // Chekni kurator ko'rmaydi: unda to'lov ma'lumoti bor
+    if (m && (file.access !== 'receipt' || can(m.role, 'sales'))) return true
+  }
+  if (file.access === 'receipt' || file.access === 'work') return false
   if (user) {
-    const [e] = await db.select({ id: enrollments.id }).from(enrollments)
+    const [e] = await db.select().from(enrollments)
       .where(and(eq(enrollments.courseId, file.courseId), eq(enrollments.studentId, user.id)))
-    if (e) return true
+    if (e && isActive(e)) return true
   }
   // Bepul ko'rish darsida ishlatilgan fayl hammaga ochiq
   if (course?.status !== 'published') return false
@@ -33,6 +40,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return new Response(null, { status: 404 })
   const [file] = await (await getDb()).select().from(files).where(eq(files.id, id))
   if (!file || !(await mayRead(file))) return new Response(null, { status: 404 })
+
+  // Dars videosi faqat dars sahifasida ko'riladi: manzilini alohida ochsa, ustidagi raqam yo'qolardi
+  if (file.access === 'course' && file.mime.startsWith('video/') && req.headers.get('sec-fetch-dest') === 'document')
+    return new Response('Bu videoni dars sahifasida koʻring.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
 
   const inline = /^(image|video|audio)\/|^application\/pdf/.test(file.mime)
   const headers: Record<string, string> = {

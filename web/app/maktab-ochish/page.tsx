@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { openSchoolAction, registerAction } from '@/app/actions'
 import { AuthShell, PasswordField, PhoneField } from '@/components/auth-shell'
 import { Form } from '@/components/form'
-import { currentUser, mySchool } from '@/lib/auth'
+import { currentUser, myDesks } from '@/lib/auth'
 
 export const metadata: Metadata = { title: 'Maktab ochish' }
 
@@ -13,7 +13,7 @@ export default async function OpenSchool({ searchParams }: PageProps<'/maktab-oc
   const name = typeof sp.nom === 'string' ? sp.nom.trim().slice(0, 60) : ''
   const color = typeof sp.rang === 'string' ? sp.rang : 'anor'
   const user = await currentUser()
-  if (user && await mySchool()) redirect('/ustoz')
+  if (user && (await myDesks()).some(d => d.role === 'owner')) redirect('/ustoz')
   const school = <>
     <input type="hidden" name="palette" value={color} />
     <label className="field"><span>Maktab nomi</span><input className="in" name="school" defaultValue={name} required maxLength={60} placeholder="Masalan: Dilnoza English" /><small className="small">Keyin sozlamalarda oʻzgartirsa boʻladi</small></label>

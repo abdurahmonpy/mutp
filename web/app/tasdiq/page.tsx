@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { startVerify } from '@/app/actions'
 import { AuthShell } from '@/components/auth-shell'
 import { Poll } from '@/components/poll'
 import { botEnabled, currentUser, safePath } from '@/lib/auth'
@@ -15,7 +14,7 @@ export default async function Verify({ searchParams }: PageProps<'/tasdiq'>) {
   if (user.phoneVerified || !botEnabled()) redirect(next)
   return <AuthShell seed="Tasdiq" palette="firuza" title="Raqamingizni tasdiqlang">
     <p className="lead">Telegram botimiz ochiladi. “Raqamni tasdiqlash” tugmasini bossangiz, {showPhone(user.phone)} raqami sizniki ekani bilinadi. Kod yozish kerak emas.</p>
-    <form action={startVerify} target="_blank"><button className="btn big">Telegramda tasdiqlash</button></form>
+    <div><a className="btn big" href="/api/telegram/ochish" target="_blank" rel="noopener">Telegramda tasdiqlash</a></div>
     <p className="mute">Tasdiqlagach shu sahifaga qayting, u oʻzi davom etadi.</p>
     <Poll />
   </AuthShell>

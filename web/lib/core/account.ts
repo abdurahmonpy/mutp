@@ -1,10 +1,10 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
-import { and, eq, gt, isNotNull, lt, sql } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import type { Db } from '../db.ts'
 import { UserError } from '../errors.ts'
 import { isHandle, parsePhone, slugify } from '../format.ts'
-import { phoneChecks, schools, sessions, throttle, users } from '../schema.ts'
+import { notifications, phoneChecks, schools, sessions, throttle, users } from '../schema.ts'
 
 const scrypt = promisify<string, Buffer, number, { N: number }, Buffer>(scryptCb)
 const COST = { N: 16384 }
@@ -136,6 +136,8 @@ export async function telegramUpdate(db: Db, { message: m }: Update): Promise<{ 
   if (row.user.phone !== phone) return { chatId, text: 'Bu raqam saytda yozilgan raqamga mos kelmadi.' }
   await db.update(phoneChecks).set({ confirmedAt: new Date() }).where(eq(phoneChecks.token, row.check.token))
   await db.update(users).set({ phoneVerified: true, telegramChatId: String(chatId) }).where(eq(users.id, row.user.id))
+  // Ulanishdan oldingilar saytda turibdi, ularni birdaniga Telegramga to'kmaymiz
+  await db.update(notifications).set({ sentAt: new Date() }).where(and(eq(notifications.userId, row.user.id), isNull(notifications.sentAt)))
   return { chatId, text: 'Raqamingiz tasdiqlandi. Saytga qaytishingiz mumkin.' }
 }
 

@@ -8,6 +8,20 @@
       "when": 1798026790452,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798029076784,
+      "tag": "0001_desk",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798034567813,
+      "tag": "0002_kabinet",
+      "breakpoints": true
     }
   ]
 }

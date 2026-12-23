@@ -3,15 +3,32 @@
  * Haqiqiy adrasdagidek o'rish iplari tutam-tutam bo'yaladi, shuning uchun shakl chetlari tishli.
  */
 export const PALETTES = {
-  anor: { name: 'Anor', main: '#c2143c', colors: ['#c2143c', '#f6efe6', '#1f2b6c', '#f2a71b', '#7d0f2c'] },
-  nil: { name: 'Nil', main: '#23409f', colors: ['#23409f', '#eef1f4', '#f0a81e', '#101c4d', '#d8365a'] },
-  zafaron: { name: 'Zaʼfaron', main: '#a85a00', colors: ['#f0a215', '#fbf3e2', '#a3172f', '#26314f', '#d97708'] },
-  firuza: { name: 'Firuza', main: '#007179', colors: ['#00808a', '#f1f3ec', '#c2143c', '#f0b93a', '#043f4a'] },
-  binafsha: { name: 'Binafsha', main: '#6a2b86', colors: ['#6a2b86', '#f7eef0', '#ee9a1f', '#d23a6c', '#33144a'] },
-  tun: { name: 'Tun', main: '#1c1a24', colors: ['#1c1a24', '#efebe4', '#c2143c', '#e9a72a', '#4a4658'] },
+  anor: { name: 'Anor', main: '#c2143c', deep: '#4b0a20', colors: ['#c2143c', '#f6efe6', '#1f2b6c', '#f2a71b', '#7d0f2c'] },
+  nil: { name: 'Nil', main: '#23409f', deep: '#0d1a4d', colors: ['#23409f', '#eef1f4', '#f0a81e', '#101c4d', '#d8365a'] },
+  zafaron: { name: 'Zaʼfaron', main: '#a85a00', deep: '#3f1d06', colors: ['#f0a215', '#fbf3e2', '#a3172f', '#26314f', '#d97708'] },
+  firuza: { name: 'Firuza', main: '#007179', deep: '#04333d', colors: ['#00808a', '#f1f3ec', '#c2143c', '#f0b93a', '#043f4a'] },
+  binafsha: { name: 'Binafsha', main: '#6a2b86', deep: '#2a0f3f', colors: ['#6a2b86', '#f7eef0', '#ee9a1f', '#d23a6c', '#33144a'] },
+  tun: { name: 'Tun', main: '#35313f', deep: '#17151e', colors: ['#1c1a24', '#efebe4', '#c2143c', '#e9a72a', '#4a4658'] },
 } as const
 export type PaletteKey = keyof typeof PALETTES
-export const palette = (key: string) => PALETTES[(Object.hasOwn(PALETTES, key) ? key : 'anor') as PaletteKey]
+export type Palette = { name: string; main: string; deep: string; colors: readonly string[] }
+
+const channels = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
+const toHex = (c: number[]) => `#${c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`
+const mix = (a: string, b: string, k: number) => { const y = channels(b); return toHex(channels(a).map((v, i) => v + (y[i] - v) * k)) }
+const light = (h: string) => { const [r, g, b] = channels(h).map(v => { const c = v / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4 }); return .2126 * r + .7152 * g + .0722 * b }
+export const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
+
+/** Ustozning o'z rangi: "x-1f7a4d". Undan ham to'liq adras to'qiladi, tugmadagi oq yozuv o'qiladigan qilib to'qlashtiriladi. */
+function custom(hex: string): Palette {
+  let main = hex
+  while (contrast(main, '#ffffff') < 4.6) main = mix(main, '#000000', .08)
+  const [r, g, b] = channels(main)
+  const cool = r >= b
+  return { name: 'Oʻz rangim', main, deep: mix(main, '#0b0612', .68), colors: [hex, '#f7f0e7', cool ? '#1f2b6c' : '#c2143c', '#f2a71b', toHex([r * .42, g * .42, b * .42])] }
+}
+export const isPalette = (key: string) => Object.hasOwn(PALETTES, key) || /^x-[0-9a-f]{6}$/.test(key)
+export const palette = (key: string): Palette => Object.hasOwn(PALETTES, key) ? PALETTES[key as PaletteKey] : isPalette(key) ? custom(`#${key.slice(2)}`) : PALETTES.anor
 
 function random(seed: string) {
   let h = 1779033703 ^ seed.length

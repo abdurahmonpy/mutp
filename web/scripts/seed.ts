@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { deflateSync } from 'node:zlib'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { hashPassword } from '../lib/core/account.ts'
 import { placeOrder, reviewOrder, saveTariffs } from '../lib/core/commerce.ts'
 import { completeLesson } from '../lib/core/learning.ts'
@@ -10,14 +10,23 @@ import { getDb } from '../lib/db.ts'
 import type { Block } from '../lib/blocks.ts'
 import { cleanQuestions } from '../lib/quiz.ts'
 import * as t from '../lib/schema.ts'
+import { history } from './seed-history.ts'
+import { demoSite } from './seed-site.ts'
 
 if (process.env.DATABASE_URL || process.env.NODE_ENV === 'production') { console.error('Namuna faqat lokal bazaga yoziladi.'); process.exit(1) }
 
 /** Hamma namuna hisoblar paroli */
 const PASSWORD = 'namuna-2026'
 const db = await getDb()
-if ((await db.select().from(t.users).limit(1)).length) { console.error('Baza boʻsh emas. Avval .data papkasini oʻchiring.'); process.exit(1) }
 const passwordHash = await hashPassword(PASSWORD)
+if ((await db.select().from(t.users).limit(1)).length) {
+  // Eski namuna bazaga faqat yetishmayotgan tarix qo'shiladi, qolganiga tegilmaydi
+  const [old] = await db.select({ course: t.courses }).from(t.courses).innerJoin(t.schools, eq(t.schools.id, t.courses.schoolId)).where(and(eq(t.schools.handle, 'dilnoza-english'), eq(t.courses.slug, 'grammatika-asoslari')))
+  if (!old || (await db.select().from(t.promos).where(eq(t.promos.schoolId, old.course.schoolId))).length) { console.error('Baza boʻsh emas, namuna qoʻshilmadi.'); process.exit(1) }
+  await history(db, old.course, passwordHash)
+  console.log('Namuna maktabga sotuv tarixi qoʻshildi.')
+  process.exit(0)
+}
 const person = async (phone: string, name: string, role: 'student' | 'teacher' | 'admin' = 'student') =>
   (await db.insert(t.users).values({ phone: `998${phone}`, name, role, passwordHash, phoneVerified: true }).returning())[0]
 
@@ -30,7 +39,7 @@ const jasur = await person('900000012', 'Jasur Toshmatov')
 const zilola = await person('900000013', 'Zilola Ergasheva')
 
 const school = async (v: typeof t.schools.$inferInsert) => (await db.insert(t.schools).values({ approved: true, cardNumber: '8600000000000000', cardHolder: 'NAMUNA KARTA', ...v }).returning())[0]
-const english = await school({ ownerId: dilnoza.id, handle: 'dilnoza-english', name: 'Dilnoza English', palette: 'anor', headline: 'Ingliz tilini noldan gapirishgacha, oʻzbekcha tushuntirish bilan', about: 'Darslarda avval qoida misolda koʻrsatiladi, keyin oʻzingiz gap tuzasiz.\n\nHar bir modul oxirida yozma ish bor, uni oʻzim oʻqib, izoh yozaman.', telegram: 'dilnoza_english' })
+const english = await school({ ownerId: dilnoza.id, handle: 'dilnoza-english', name: 'Dilnoza English', palette: 'anor', headline: 'Ingliz tilini noldan gapirishgacha, oʻzbekcha tushuntirish bilan', about: 'Darslarda avval qoida misolda koʻrsatiladi, keyin oʻzingiz gap tuzasiz.\n\nHar bir modul oxirida yozma ish bor, uni oʻzim oʻqib, izoh yozaman.', telegram: 'dilnoza_english', site: demoSite })
 const math = await school({ ownerId: sardor.id, handle: 'sardor-matematika', name: 'Sardor Matematika', palette: 'nil', headline: 'Abituriyentlar uchun algebra va geometriya' })
 const sewing = await school({ ownerId: nilufar.id, handle: 'nilufar-tikuv', name: 'Nilufar tikuv maktabi', palette: 'firuza', headline: 'Bichishdan tayyor koʻylakkacha' })
 
@@ -108,10 +117,11 @@ async function buy(user: t.User, item: typeof grammar, tariff = 0) {
 }
 await buy(jasur, grammar, 0)
 const [first] = await db.select().from(t.orders)
-await reviewOrder(db, dilnoza.id, first.id, true)
+await reviewOrder(db, english.id, first.id, true)
 await completeLesson(db, jasur, grammar.ids[0])
 await buy(madina, grammar, 1)
 await buy(zilola, grammar, 0)
+await history(db, grammar.c, passwordHash)
 await db.delete(t.notifications)
 console.log('Namuna tayyor. Ustoz: 90 000 00 01, oʻquvchi: 90 000 00 12, admin: 90 000 00 00. Parol: scripts/seed.ts ichida.')
 process.exit(0)

@@ -1,4 +1,5 @@
 import { UserError } from './errors.ts'
+import type { LongAnswer } from './schema.ts'
 
 export const KINDS = {
   single: 'Bitta javob',
@@ -8,11 +9,14 @@ export const KINDS = {
   match: 'Moslashtirish',
   blank: 'Boʻshliqni toʻldirish',
   long: 'Batafsil javob',
+  file: 'Fayl topshirish',
 } as const
 
 export type Kind = keyof typeof KINDS
 export type Option = { id: string; text: string; correct?: boolean; pair?: string }
 export type Question = { id: string; kind: Kind; text: string; options: Option[] }
+/** Tizim tekshirmaydi, ustoz baholaydi. */
+export const byTeacher = (k: Kind) => k === 'long' || k === 'file'
 /** match: {variantId: juft}, order va multiple: id'lar, blank: matnlar, qolgani: matn yoki id */
 export type Answer = string | string[] | Record<string, string>
 export type Answers = Record<string, Answer>
@@ -41,7 +45,7 @@ export function cleanQuestions(input: unknown): Question[] {
     const kind = row?.kind as Kind
     const text = str(row?.text, 4000)
     if (!Object.hasOwn(KINDS, kind) || !text) throw new UserError(`${n}-savol matnini yozing.`)
-    const options: Option[] = kind === 'long' ? [] : (Array.isArray(row.options) ? row.options.slice(0, 12) : [])
+    const options: Option[] = kind === 'long' || kind === 'file' ? [] : (Array.isArray(row.options) ? row.options.slice(0, 12) : [])
       .map((o: any) => ({ id: id(o?.id), text: str(o?.text, 300), correct: o?.correct === true, pair: str(o?.pair, 300) }))
       .filter((o: Option) => o.text)
     const right = options.filter(o => o.correct).length
@@ -67,7 +71,7 @@ export function cleanQuestions(input: unknown): Question[] {
 
 /** Brauzerga to'g'ri javoblarsiz yuboriladi; id'lar tasodifiy, tartib ularga qarab aralashadi. */
 export function publicQuestion(q: Question): PublicQuestion {
-  const hidden = q.kind === 'short' || q.kind === 'blank' || q.kind === 'long'
+  const hidden = q.kind === 'short' || q.kind === 'blank' || q.kind === 'long' || q.kind === 'file'
   const rows = q.kind === 'order' || q.kind === 'match' ? q.options.toSorted((a, b) => (a.id < b.id ? -1 : 1)) : q.options
   return {
     id: q.id, kind: q.kind, text: q.text,
@@ -96,19 +100,24 @@ function isCorrect(q: Question, a: Answer | undefined): boolean {
     case 'blank':
       return !!list && list.length === q.options.length &&
         q.options.every((o, i) => o.text.split('|').some(v => v.trim() && norm(v) === norm(list[i])))
-    case 'long':
+    case 'long': case 'file':
       return false
   }
 }
 
 export function grade(questions: Question[], answers: Answers) {
   const results: Record<string, boolean | null> = {}
-  const long: { id: string; question: string; answer: string }[] = []
+  const long: LongAnswer[] = []
   for (const q of questions) {
     if (q.kind === 'long') {
       const answer = str(answers[q.id], 10_000)
       if (!answer) throw new UserError('Batafsil javobni yozib, keyin yuboring.')
       long.push({ id: q.id, question: q.text, answer })
+      results[q.id] = null
+    } else if (q.kind === 'file') {
+      const file = str(answers[q.id], 36)
+      if (!/^[0-9a-f-]{36}$/.test(file)) throw new UserError('Ishingizni fayl qilib yuklang, keyin yuboring.')
+      long.push({ id: q.id, question: q.text, answer: '', file: { id: file, name: '' } })
       results[q.id] = null
     } else results[q.id] = isCorrect(q, answers[q.id])
   }

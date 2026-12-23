@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { embedUrl, type Block } from '@/lib/blocks'
+import { Player } from './player'
 
 /** **qalin**, *qiya* va "- " ro'yxat. HTML sifatida hech narsa kiritilmaydi. */
 function inline(text: string): ReactNode[] {
@@ -14,7 +15,7 @@ export function RichText({ text }: { text: string }) {
   })
 }
 
-export function LessonBody({ blocks }: { blocks: Block[] }) {
+export function LessonBody({ blocks, mark }: { blocks: Block[]; mark?: string }) {
   return <div className="body">{blocks.map((b, i) => {
     switch (b.type) {
       case 'heading': return <h2 key={i}>{b.text}</h2>
@@ -23,8 +24,9 @@ export function LessonBody({ blocks }: { blocks: Block[] }) {
       case 'audio': return <audio key={i} src={b.url} controls preload="metadata" />
       case 'video': {
         const src = embedUrl(b.url)
-        return src ? <iframe key={i} src={src} title="Dars videosi" allow="fullscreen; picture-in-picture; encrypted-media" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
-          : <video key={i} src={b.url} controls controlsList="nodownload" preload="metadata" playsInline />
+        const video = src ? <iframe key={i} src={src} title="Dars videosi" allow={mark ? 'encrypted-media' : 'fullscreen; picture-in-picture; encrypted-media'} allowFullScreen={!mark} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
+          : <video key={i} src={b.url} controls controlsList={mark ? 'nodownload nofullscreen' : 'nodownload'} disablePictureInPicture={!!mark} preload="metadata" playsInline />
+        return mark ? <Player key={i} mark={mark}>{video}</Player> : video
       }
       case 'file': return <a key={i} className="filelink" href={b.url} target="_blank" rel="noopener"><span>{b.text}</span><span className="mute">Ochish</span></a>
       case 'button': return <p key={i}><a className="btn" href={b.url} target="_blank" rel="noopener noreferrer">{b.text}</a></p>

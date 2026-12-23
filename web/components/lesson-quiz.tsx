@@ -10,7 +10,7 @@ export function LessonQuiz({ lessonId, questions, passPercent, canTry, children 
   // Javob yuborilgach sahifa yangilanadi; shu tashrifda chiqqan natija ekranda qolishi kerak
   const [sent, setSent] = useState(false)
   if (!canTry && !sent) return children
-  return <Quiz questions={questions} retry={canTry} submit={async answers => {
+  return <Quiz lessonId={lessonId} questions={questions} retry={canTry} submit={async answers => {
     const r = await sendQuiz(lessonId, answers)
     if ('error' in r) return { error: r.error! }
     setSent(true)

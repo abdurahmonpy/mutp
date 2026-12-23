@@ -1,29 +1,23 @@
 import Link from 'next/link'
-import { adrasSvg, weave } from '@/lib/adras'
-import { currentUser, mySchool } from '@/lib/auth'
-import { som } from '@/lib/format'
+import { currentUser, myDesk } from '@/lib/auth'
+import { bellItems } from '@/lib/queries'
+import { Bell } from './desk'
 
-export function Cover({ fileId, seed, palette, alt = '' }: { fileId?: string | null; seed: string; palette: string; alt?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={fileId ? `/f/${fileId}` : `/adras/${palette}/${encodeURIComponent(seed || 'ustozxona')}`} alt={alt} loading="lazy" />
-}
+export { Cover, CourseCard, tint, type CourseCardData } from './card'
 
-export function Fringe({ seed, palette, className = '' }: { seed: string; palette: string; className?: string }) {
-  return <div className={`cloth ${className}`} aria-hidden
-    dangerouslySetInnerHTML={{ __html: adrasSvg(weave(seed, palette, { threads: 260, rows: 86, fringe: 13, scale: 1.5 }), true) }} />
-}
-
-export async function Header() {
+/** `over`: to'q rangli muqova ustida turadigan shaffof ko'rinish. */
+export async function Header({ over = false }: { over?: boolean } = {}) {
   const user = await currentUser()
-  const school = user ? await mySchool() : null
+  const [school, bell] = user ? await Promise.all([myDesk(), bellItems(user.id)]) : [null, null]
   return (
-    <header className="top"><div className="page">
+    <header className={over ? 'top over' : 'top'}><div className="page">
       <Link href="/" className="mark">Ustozxona</Link>
       <nav aria-label="Asosiy">
         <Link href="/kurslar">Kurslar</Link>
-        {user ? <>
-          {user.role === 'admin' ? <Link href="/admin">Boshqaruv</Link> : <Link href="/oqish" className={school ? 'wide-only' : undefined}>Oʻqishim</Link>}
-          {school ? <Link href="/ustoz" className="btn sm">Maktabim</Link> : <Link href="/hisob">Hisobim</Link>}
+        {user && bell ? <>
+          <Bell all={school ? '/ustoz/bildirishnomalar' : '/kabinet/xabarlar'} {...bell} />
+          {user.role === 'admin' ? <Link href="/admin">Boshqaruv</Link> : <Link href="/kabinet" className={school ? 'wide-only' : undefined}>{school ? 'Oʻqishim' : 'Kabinetim'}</Link>}
+          {school && <Link href="/ustoz" className="btn sm">Maktabim</Link>}
         </> : <>
           <Link href="/kirish">Kirish</Link>
           <Link href="/maktab-ochish" className="btn sm wide-only">Maktab ochish</Link>
@@ -36,30 +30,13 @@ export async function Header() {
 export async function Footer() {
   const user = await currentUser()
   return (
-    <footer className="foot"><div className="page row small">
-      <span className="mark">Ustozxona</span>
-      <Link href="/kurslar">Kurslar</Link>
-      {user ? <Link href="/hisob">Hisob</Link> : <>
+    <footer className="foot"><div className="page">
+      <nav aria-label="Sayt oxiri">
+        <Link href="/kurslar">Kurslar</Link>
+        {user ? <Link href="/kabinet">Kabinetim</Link> : <Link href="/kirish">Kirish</Link>}
         <Link href="/maktab-ochish">Maktab ochish</Link>
-        <Link href="/kirish">Kirish</Link>
-      </>}
+      </nav>
+      <p className="wordmark" aria-hidden>Ustozxona</p>
     </div></footer>
-  )
-}
-
-export type CourseCardData = {
-  slug: string; title: string; coverId: string | null; lessons: number; price: number | null; hasMore: boolean
-  school: string; palette: string
-}
-export function CourseCard({ c, showSchool = true }: { c: CourseCardData; showSchool?: boolean }) {
-  return (
-    <Link href={`/k/${c.slug}`} className="course">
-      <div className="cloth"><Cover fileId={c.coverId} seed={c.title} palette={c.palette} /></div>
-      <div className="stack tight">
-        <h3>{c.title}</h3>
-        <p className="mute small">{showSchool && `${c.school} · `}{c.lessons} ta dars</p>
-        {c.price !== null && <p className="price">{som(c.price)}{c.hasMore && <span className="mute small"> dan</span>}</p>}
-      </div>
-    </Link>
   )
 }

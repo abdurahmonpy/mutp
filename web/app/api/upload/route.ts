@@ -1,9 +1,12 @@
 import { and, eq } from 'drizzle-orm'
-import { currentUser, mySchool } from '@/lib/auth'
+import { currentUser, myDesk } from '@/lib/auth'
 import { limit } from '@/lib/core/account'
 import { getDb } from '@/lib/db'
 import { UserError } from '@/lib/errors'
-import { checkType, saveFile } from '@/lib/files'
+import { checkType } from '@/lib/file-rules'
+import { saveFile } from '@/lib/files'
+import { can } from '@/lib/roles'
+import { openLesson } from '@/lib/core/learning'
 import { courses, files } from '@/lib/schema'
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status })
@@ -17,13 +20,18 @@ export async function POST(req: Request) {
   const q = new URL(req.url).searchParams
   const access = q.get('access')
   const name = (q.get('name') ?? '').slice(0, 150)
-  if ((access !== 'public' && access !== 'course' && access !== 'receipt') || !req.body) return fail('Soʻrov notoʻgʻri.')
+  if ((access !== 'public' && access !== 'course' && access !== 'receipt' && access !== 'work') || !req.body) return fail('Soʻrov notoʻgʻri.')
 
   const db = await getDb()
   let courseId: number | null = null
-  if (access !== 'receipt') {
-    const school = await mySchool()
-    if (!school) return fail('Ruxsat yoʻq.', 403)
+  if (access === 'work') {
+    const open = await openLesson(db, user, Number(q.get('lesson')) || 0)
+    if (!open?.enrollment || !open.allowed) return fail('Avval kursga yoziling.', 403)
+    courseId = open.course.id
+  } else if (access !== 'receipt') {
+    const desk = await myDesk()
+    if (!desk || !can(desk.role, 'content')) return fail('Ruxsat yoʻq.', 403)
+    const { school } = desk
     if (access === 'course') {
       const [course] = await db.select({ id: courses.id }).from(courses)
         .where(and(eq(courses.id, Number(q.get('course')) || 0), eq(courses.schoolId, school.id)))
@@ -32,7 +40,7 @@ export async function POST(req: Request) {
     }
   }
   try {
-    await limit(db, `upload:${user.id}`, access === 'receipt' ? 20 : 300, 60)
+    await limit(db, `upload:${user.id}`, access === 'receipt' ? 20 : access === 'work' ? 40 : 300, 60)
     const { mime, max } = checkType(name, access)
     const id = crypto.randomUUID()
     const size = await saveFile(id, req.body, mime, max)

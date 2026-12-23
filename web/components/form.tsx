@@ -1,6 +1,8 @@
 'use client'
 import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { FormState } from '@/lib/auth'
+import { checkType, tooBig, type Access } from '@/lib/file-rules'
+import { toast, useClose } from './overlay'
 
 type Action = (state: FormState, data: FormData) => Promise<FormState>
 
@@ -8,12 +10,20 @@ type Action = (state: FormState, data: FormData) => Promise<FormState>
 export function Form({ action, children, submit, className = 'stack', button = 'btn', confirm: ask, onDone, showOk }: {
   action: Action; children?: ReactNode; submit?: ReactNode; className?: string; button?: string; confirm?: string; onDone?: () => void; showOk?: boolean
 }) {
-  const [state, dispatch, pending] = useActionState(action, null)
+  const close = useClose()
+  const el = useRef<HTMLFormElement>(null)
+  const [state, dispatch, pending] = useActionState<FormState, FormData>(async (prev, data) => {
+    const next = await action(prev, data)
+    // Amaldan keyin forma sahifadan yo'qolishi mumkin, shuning uchun xabar shu yerda chiqadi
+    if (next?.ok && !showOk) { toast(next.ok); close?.() }
+    if (next?.error && !el.current) toast(next.error, true)
+    return next
+  }, null)
   const done = useRef(onDone)
   done.current = onDone
   useEffect(() => { if (state?.ok) done.current?.() }, [state])
   return (
-    <form className={className} onSubmit={e => {
+    <form ref={el} className={className} onSubmit={e => {
       e.preventDefault()
       if (ask && !window.confirm(ask)) return
       const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter)
@@ -27,7 +37,10 @@ export function Form({ action, children, submit, className = 'stack', button = '
   )
 }
 
-export function uploadFile(file: File, query: Record<string, string>, onProgress?: (p: number) => void) {
+export async function uploadFile(file: File, query: { access: Access; course?: string; lesson?: string }, onProgress?: (p: number) => void) {
+  // Server ham tekshiradi. Bu yerda esa katta faylni behuda yubormaslik va sababini darhol aytish uchun
+  const { max } = checkType(file.name, query.access)
+  if (file.size > max) throw tooBig(max)
   return new Promise<{ id: string; url: string; name: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `/api/upload?${new URLSearchParams({ ...query, name: file.name })}`)
@@ -39,8 +52,8 @@ export function uploadFile(file: File, query: Record<string, string>, onProgress
   })
 }
 
-export function FileDrop({ name, access, course, accept, label, hint, initial, preview = true, onUploaded }: {
-  name?: string; access: 'public' | 'course' | 'receipt'; course?: number; accept: string; label: string; hint: string
+export function FileDrop({ name, access, course, lesson, accept, label, hint, initial, preview = true, onUploaded }: {
+  name?: string; access: Access; course?: number; lesson?: number; accept: string; label: string; hint: string
   initial?: string | null; preview?: boolean; onUploaded?: (f: { id: string; url: string; name: string }) => void
 }) {
   const [file, setFile] = useState<{ id: string; name: string } | null>(initial ? { id: initial, name: '' } : null)
@@ -52,12 +65,12 @@ export function FileDrop({ name, access, course, accept, label, hint, initial, p
     if (!f) return
     setError(''); setProgress(0)
     try {
-      const done = await uploadFile(f, { access, ...(course ? { course: String(course) } : {}) }, setProgress)
+      const done = await uploadFile(f, { access, ...(course ? { course: String(course) } : {}), ...(lesson ? { lesson: String(lesson) } : {}) }, setProgress)
       setFile(done); onUploaded?.(done)
     } catch (e) { setError((e as Error).message) }
     setProgress(null)
   }
-  const isImage = file && !/\.pdf$/i.test(file.name)
+  const isImage = file && (!file.name || /\.(jpe?g|png|webp|gif)$/i.test(file.name))
   return (
     <div className="stack tight">
       <label className={`drop${over ? ' over' : ''}`}
@@ -75,9 +88,9 @@ export function FileDrop({ name, access, course, accept, label, hint, initial, p
   )
 }
 
-export function Copy({ text, children }: { text: string; children: ReactNode }) {
+export function Copy({ text, children, className = 'btn line sm' }: { text: string; children: ReactNode; className?: string }) {
   const [done, setDone] = useState(false)
-  return <button type="button" className="btn line sm" onClick={async () => {
+  return <button type="button" className={className} onClick={async () => {
     await navigator.clipboard.writeText(text)
     setDone(true); setTimeout(() => setDone(false), 1800)
   }}>{done ? 'Nusxa olindi' : children}</button>

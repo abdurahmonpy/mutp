@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm'
 import * as acc from '../lib/core/account.ts'
 import { placeOrder, reviewOrder } from '../lib/core/commerce.ts'
 import * as learn from '../lib/core/learning.ts'
+import { deliver } from '../lib/core/notify.ts'
 import type { Db } from '../lib/db.ts'
 import { cleanQuestions } from '../lib/quiz.ts'
 import { enrollments, lessons, notifications, orders, users } from '../lib/schema.ts'
@@ -14,7 +15,8 @@ before(async () => { db = await testDb() })
 
 test('chek yuborish, begona ustoz, tasdiqlash', async () => {
   const [t, other, s] = [await person(db, 'Ustoz', 'Maktab A'), await person(db, 'Begona', 'Maktab B'), await person(db, 'Talaba')]
-  const { course, tariff } = await sellingCourse(db, t.id)
+  const { course, tariff, school } = await sellingCourse(db, t.id)
+  const foreign = (await sellingCourse(db, other.id)).school
   const buy = (receiptId: string | null) => placeOrder(db, s, { courseId: course.id, tariffId: tariff.id, receiptId })
   await assert.rejects(buy(null), /chekini yuklang/)
   await assert.rejects(buy(await receipt(db, other.id)), /chekini yuklang/)
@@ -23,14 +25,14 @@ test('chek yuborish, begona ustoz, tasdiqlash', async () => {
   await assert.rejects(buy(await receipt(db, s.id)), /allaqachon tekshirilmoqda/)
   const [order] = await db.select().from(orders).where(eq(orders.studentId, s.id))
   assert.equal(order.amount, 200_000)
-  await assert.rejects(reviewOrder(db, other.id, order.id, true), /topilmadi/)
-  await assert.rejects(reviewOrder(db, t.id, order.id, false, ' '), /sababini/)
-  await reviewOrder(db, t.id, order.id, false, 'Summa kam')
+  await assert.rejects(reviewOrder(db, foreign.id, order.id, true), /topilmadi/)
+  await assert.rejects(reviewOrder(db, school.id, order.id, false, ' '), /sababini/)
+  await reviewOrder(db, school.id, order.id, false, 'Summa kam')
   await assert.rejects(buy(mine), /chekini yuklang/, 'eski chek qayta ishlamaydi')
   await buy(await receipt(db, s.id))
   const second = (await db.select().from(orders).where(eq(orders.studentId, s.id))).find(o => o.status === 'pending')!
-  await reviewOrder(db, t.id, second.id, true)
-  await assert.rejects(reviewOrder(db, t.id, second.id, true), /allaqachon/)
+  await reviewOrder(db, school.id, second.id, true)
+  await assert.rejects(reviewOrder(db, school.id, second.id, true), /allaqachon/)
   assert.equal((await db.select().from(enrollments).where(eq(enrollments.studentId, s.id))).length, 1)
   assert.equal((await db.select().from(notifications).where(eq(notifications.userId, s.id))).length, 2)
 })
@@ -47,7 +49,8 @@ test('oʻrinlar soni, qoralama va bepul kurs', async () => {
 
 test('ketma-ket darslar, test, ustoz bahosi va sertifikat', async () => {
   const [t, other, s] = [await person(db, 'Ustoz', 'Maktab D'), await person(db, 'Begona', 'Maktab E'), await person(db, 'Talaba')]
-  const { course, tariff, mod } = await sellingCourse(db, t.id, 0, { sequential: true })
+  const { course, tariff, mod, school } = await sellingCourse(db, t.id, 0, { sequential: true })
+  const foreign = (await sellingCourse(db, other.id)).school
   const quiz = cleanQuestions([{ kind: 'single', text: '?', options: [{ text: 'a', correct: true }, { text: 'b' }] }, { kind: 'long', text: 'Yozing' }])
   const [l1, l2] = await db.insert(lessons).values([
     { moduleId: mod.id, title: 'Bir', position: 0 },
@@ -66,12 +69,12 @@ test('ketma-ket darslar, test, ustoz bahosi va sertifikat', async () => {
   await assert.rejects(learn.submitQuiz(db, s, l2.id, {}), /Batafsil javobni/)
   assert.equal((await learn.submitQuiz(db, s, l2.id, answers)).pending, true)
   await assert.rejects(learn.submitQuiz(db, s, l2.id, answers), /tekshirilmoqda/)
-  assert.equal((await learn.pendingAttempts(db, other.id)).length, 0)
+  assert.equal((await learn.pendingAttempts(db, foreign.id)).length, 0)
   const review = async (ok: boolean) => {
-    const [{ attempt }] = await learn.pendingAttempts(db, t.id)
-    await assert.rejects(learn.reviewAttempt(db, other.id, attempt.id, { [quiz[1].id]: true }, ''), /topilmadi/)
-    await assert.rejects(learn.reviewAttempt(db, t.id, attempt.id, {}, ''), /baholang/)
-    await learn.reviewAttempt(db, t.id, attempt.id, { [quiz[1].id]: ok }, 'Izoh')
+    const [{ attempt }] = await learn.pendingAttempts(db, school.id)
+    await assert.rejects(learn.reviewAttempt(db, foreign.id, attempt.id, { [quiz[1].id]: true }, ''), /topilmadi/)
+    await assert.rejects(learn.reviewAttempt(db, school.id, attempt.id, {}, ''), /baholang/)
+    await learn.reviewAttempt(db, school.id, attempt.id, { [quiz[1].id]: ok }, 'Izoh')
   }
   await review(false)
   const mine = () => db.select().from(enrollments).where(eq(enrollments.studentId, s.id)).then(r => r[0])
@@ -97,6 +100,7 @@ test('kirish, sessiya va cheklov', async () => {
 test('Telegram: faqat oʻz raqami tasdiqlaydi, parol bir marta tiklanadi', async () => {
   const u = await acc.register(db, { name: 'Ali', phone: '90 777 00 00', password: 'eski-parol' })
   const token = await acc.startCheck(db, u.id, 'reset')
+  await db.insert(notifications).values({ userId: u.id, title: 'Eski', body: 'Ulanishdan oldin', href: '/' })
   const chat = { id: 5, type: 'private' }
   const contact = (phone_number: string, user_id: number) => acc.telegramUpdate(db, { message: { chat, from: { id: 5 }, contact: { phone_number, user_id } } })
   assert.equal((await acc.telegramUpdate(db, { message: { chat, from: { id: 5 }, text: `/start ${token}` } }))!.ask, true)
@@ -108,4 +112,6 @@ test('Telegram: faqat oʻz raqami tasdiqlaydi, parol bir marta tiklanadi', async
   await assert.rejects(acc.resetPassword(db, token, 'yana-parol'), /eskirgan/)
   await acc.login(db, '907770000', 'yangi-parol', 'ip2')
   assert.equal((await db.select().from(users).where(eq(users.id, u.id)))[0].phoneVerified, true)
+  // Eski bildirishnoma yangi ulangan Telegramga to'kilmaydi
+  await deliver(db, async () => assert.fail('eski xabar ketdi'))
 })

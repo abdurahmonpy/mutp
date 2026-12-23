@@ -3,8 +3,9 @@ import { eq } from 'drizzle-orm'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { PrintButton } from '@/components/form'
-import { Cover, Footer, Header } from '@/components/ui'
+import { Cover, Footer, Header, tint } from '@/components/ui'
 import { getDb } from '@/lib/db'
+import { rulesOf } from '@/lib/site'
 import { dayYear } from '@/lib/format'
 import { courses, enrollments, schools, users } from '@/lib/schema'
 
@@ -16,15 +17,16 @@ export default async function Certificate({ params }: PageProps<'/sertifikat/[co
     .innerJoin(users, eq(users.id, enrollments.studentId)).innerJoin(courses, eq(courses.id, enrollments.courseId))
     .innerJoin(schools, eq(schools.id, courses.schoolId)).where(eq(enrollments.certificateCode, code.toUpperCase()))
   if (!r?.at) notFound()
+  const { certText, certSigner, certRole } = rulesOf(r.school)
   return <>
     <Header />
     <main className="page">
-      <article className="cert">
+      <article className="cert shine" data-tilt style={tint(r.school.palette)}>
         <div className="cloth"><Cover seed={r.school.name} palette={r.school.palette} /></div>
         <div>
           <p className="lead">{r.school.name} sertifikati</p>
-          <div className="stack"><h1>{r.name}</h1><p className="lead">“{r.course}” kursini toʻliq oʻtib, barcha testlarini topshirdi.</p></div>
-          <div className="row between"><span>{dayYear(r.at)}</span><span className="num mute">№ {code.toUpperCase()}</span></div>
+          <div className="stack"><h1>{r.name}</h1><p className="lead">“{r.course}” {certText || 'kursini toʻliq oʻtib, barcha testlarini topshirdi.'}</p></div>
+          <div className="row between" style={{ alignItems: 'end' }}>{certSigner && <span className="sign"><i>{certSigner}</i><strong>{certSigner}</strong>{certRole && <span className="mute small">{certRole}</span>}</span>}<span>{dayYear(r.at)}</span><span className="num mute">№ {code.toUpperCase()}</span></div>
         </div>
       </article>
       <div className="row noprint" style={{ justifyContent: 'center' }}><PrintButton /><Link className="btn line" href={`/k/${r.slug}`}>Kurs sahifasi</Link></div>

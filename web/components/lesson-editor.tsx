@@ -2,21 +2,23 @@
 import { useState } from 'react'
 import { saveLesson } from '@/app/ustoz/actions'
 import { BLOCKS, type Block } from '@/lib/blocks'
-import { KINDS, newId, type Kind, type Option, type Question } from '@/lib/quiz'
+import { byTeacher, KINDS, newId, type Kind, type Option, type Question } from '@/lib/quiz'
 import { uploadFile } from './form'
-import { Arrow } from './quiz'
+import { Icon, type IconName } from './icons'
 import { Remove, Section, useUnsaved } from './teacher'
 
 type Keyed<T> = T & { key: string }
-type Draft = { title: string; blocks: Keyed<Block>[]; questions: Question[]; passPercent: number; maxAttempts: number; freePreview: boolean }
+type Draft = { title: string; blocks: Keyed<Block>[]; questions: Question[]; passPercent: number; maxAttempts: number; freePreview: boolean; openAfterDays: number }
 
 const swap = <T,>(list: T[], i: number, by: number) => { const next = [...list];[next[i], next[i + by]] = [next[i + by], next[i]]; return next }
+const ICONS: Record<Block['type'], IconName> = { heading: 'heading', text: 'text', video: 'play', audio: 'sound', image: 'image', file: 'file', button: 'link' }
 const HINTS: Partial<Record<Kind, string>> = {
   short: 'Toʻgʻri deb olinadigan har bir yozilishni alohida qatorga yozing.',
   order: 'Toʻgʻri tartibda yozing. Oʻquvchiga aralashtirib koʻrsatiladi.',
   match: 'Har bir qatorga juftini yozing.',
   blank: 'Savolda boʻsh joyni ___ bilan belgilang, javoblarini shu tartibda yozing. Bir nechta toʻgʻri javobni | bilan ajrating.',
-  long: 'Buni tizim tekshirmaydi: javob “Bugun” boʻlimiga keladi va uni siz baholaysiz.',
+  long: 'Buni tizim tekshirmaydi: javob “Tekshirish” boʻlimiga keladi va uni siz baholaysiz.',
+  file: 'Oʻquvchi rasm, hujjat, audio yoki video yuklaydi. Uni “Tekshirish” boʻlimida ochib baholaysiz.',
 }
 const ACCEPT: Partial<Record<Block['type'], string>> = {
   video: 'video/mp4,video/webm', audio: 'audio/*', image: 'image/jpeg,image/png,image/webp,image/gif',
@@ -43,35 +45,35 @@ export function LessonEditor({ id, courseId, initial }: { id: number; courseId: 
     setBusy(false)
   }
 
-  return <div className="editor">
+  return <div className="ledit"><div>
     <input className="title-in" value={d.title} onChange={e => set({ title: e.target.value })} aria-label="Dars nomi" placeholder="Dars nomi" maxLength={200} />
 
     <Section title="Mazmuni" hint={d.blocks.length ? undefined : 'Dars bloklardan yigʻiladi. Birinchisini qoʻshing.'}>
       <div>
         {d.blocks.map((b, i) => <div key={b.key} className="block">
-          <div className="stack"><span className="small mute">{BLOCKS[b.type]}</span><BlockField b={b} courseId={courseId} set={p => setBlock(b.key, p)} /></div>
+          <div className="stack"><span className="small mute row" style={{ gap: 7 }}><Icon name={ICONS[b.type]} size={16} />{BLOCKS[b.type]}</span><BlockField b={b} courseId={courseId} set={p => setBlock(b.key, p)} /></div>
           <div className="tools">
-            <button type="button" className="icon" disabled={!i} aria-label="Blokni yuqoriga" onClick={() => set({ blocks: swap(d.blocks, i, -1) })}><Arrow up /></button>
-            <button type="button" className="icon" disabled={i === d.blocks.length - 1} aria-label="Blokni pastga" onClick={() => set({ blocks: swap(d.blocks, i, 1) })}><Arrow /></button>
+            <button type="button" className="icon" disabled={!i} aria-label="Blokni yuqoriga" onClick={() => set({ blocks: swap(d.blocks, i, -1) })}><Icon name="up" size={18} /></button>
+            <button type="button" className="icon" disabled={i === d.blocks.length - 1} aria-label="Blokni pastga" onClick={() => set({ blocks: swap(d.blocks, i, 1) })}><Icon name="down" size={18} /></button>
             <Remove label="Blokni olib tashlash" onClick={() => set({ blocks: d.blocks.filter(x => x.key !== b.key) })} />
           </div>
         </div>)}
         <div className="adders">{(Object.keys(BLOCKS) as Block['type'][]).map(type => <button key={type} type="button" className="btn line sm"
-          onClick={() => set({ blocks: [...d.blocks, { type, text: '', url: '', key: newId() } as Keyed<Block>] })}>{BLOCKS[type]}</button>)}</div>
+          onClick={() => set({ blocks: [...d.blocks, { type, text: '', url: '', key: newId() } as Keyed<Block>] })}><Icon name={ICONS[type]} size={17} />{BLOCKS[type]}</button>)}</div>
       </div>
     </Section>
 
     <Section title="Test" hint={d.questions.length ? undefined : 'Savol qoʻshsangiz, dars faqat testdan oʻtganda tugaydi.'}>
-      {d.questions.map((q, i) => <div key={q.id} className="panel stack">
+      {d.questions.map((q, i) => <div key={q.id} className="qcard stack">
         <div className="row between">
           <label className="row"><strong className="num">{i + 1}.</strong><span className="sr">Savol turi</span>
             <select className="in" style={{ width: 'auto' }} value={q.kind} onChange={e => {
               const kind = e.target.value as Kind
-              setQ(q.id, { kind, options: kind === 'long' ? [] : kind === 'single' ? q.options.map((o, k) => ({ ...o, correct: k === q.options.findIndex(x => x.correct) })) : q.options.length ? q.options : [blank()] })
+              setQ(q.id, { kind, options: byTeacher(kind) ? [] : kind === 'single' ? q.options.map((o, k) => ({ ...o, correct: k === q.options.findIndex(x => x.correct) })) : q.options.length ? q.options : [blank()] })
             }}>{Object.entries(KINDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
           <div className="row" style={{ gap: 0 }}>
-            <button type="button" className="icon" disabled={!i} aria-label="Savolni yuqoriga" onClick={() => set({ questions: swap(d.questions, i, -1) })}><Arrow up /></button>
-            <button type="button" className="icon" disabled={i === d.questions.length - 1} aria-label="Savolni pastga" onClick={() => set({ questions: swap(d.questions, i, 1) })}><Arrow /></button>
+            <button type="button" className="icon" disabled={!i} aria-label="Savolni yuqoriga" onClick={() => set({ questions: swap(d.questions, i, -1) })}><Icon name="up" size={18} /></button>
+            <button type="button" className="icon" disabled={i === d.questions.length - 1} aria-label="Savolni pastga" onClick={() => set({ questions: swap(d.questions, i, 1) })}><Icon name="down" size={18} /></button>
             <Remove label="Savolni oʻchirish" onClick={() => set({ questions: d.questions.filter(x => x.id !== q.id) })} />
           </div>
         </div>
@@ -80,26 +82,30 @@ export function LessonEditor({ id, courseId, initial }: { id: number; courseId: 
         <OptionRows q={q} set={options => setQ(q.id, { options })} />
       </div>)}
       <div><button type="button" className="btn line" onClick={() => set({ questions: [...d.questions, { id: newId(), kind: 'single', text: '', options: [blank(), blank()] }] })}>Savol qoʻshish</button></div>
-      {d.questions.length > 0 && <div className="grid2">
-        <label className="field"><span>Oʻtish uchun, %</span><input className="in num" type="number" min={1} max={100} value={d.passPercent} onChange={e => set({ passPercent: e.target.valueAsNumber || 0 })} /></label>
-        <label className="field"><span>Urinishlar soni</span><input className="in num" type="number" min={0} max={20} value={d.maxAttempts} onChange={e => set({ maxAttempts: e.target.valueAsNumber || 0 })} /><small className="small">0 boʻlsa, cheklanmaydi</small></label>
-      </div>}
     </Section>
 
-    <label className="check"><input type="checkbox" checked={d.freePreview} onChange={e => set({ freePreview: e.target.checked })} />
-      <span>Bepul koʻrish darsi<br /><span className="small mute">Kursni olmaganlar ham ochib koʻra oladi</span></span></label>
-
     <div className="savebar">
-      <p role="status" className={msg.error ? 'verdict bad' : 'mute'}>{msg.error ?? (dirty ? 'Saqlanmagan oʻzgarish bor' : msg.ok ?? '')}</p>
+      <p role="status" className={msg.error ? 'verdict bad' : 'mute'}>{msg.error ?? (dirty ? 'Saqlanmagan oʻzgarish bor' : msg.ok ?? 'Hammasi saqlangan')}</p>
       <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Saqlanmoqda' : 'Darsni saqlash'}</button>
     </div>
   </div>
+  <aside>
+    <Section title="Ochilishi">
+      <label className="check"><input type="checkbox" checked={d.freePreview} onChange={e => set({ freePreview: e.target.checked })} />
+        <span>Bepul koʻrish darsi<br /><span className="small mute">Kursni olmaganlar ham ochib koʻradi</span></span></label>
+      <label className="field"><span>Necha kundan keyin ochilsin</span><input className="in num" type="number" min={0} max={365} value={d.openAfterDays} onChange={e => set({ openAfterDays: e.target.valueAsNumber || 0 })} /><small className="small">Yozilgan yoki guruh boshlangan kundan. 0 boʻlsa, darhol.</small></label>
+    </Section>
+    {d.questions.length > 0 && <Section title="Test qoidalari">
+      <label className="field"><span>Oʻtish uchun, %</span><input className="in num" type="number" min={1} max={100} value={d.passPercent} onChange={e => set({ passPercent: e.target.valueAsNumber || 0 })} /></label>
+      <label className="field"><span>Urinishlar soni</span><input className="in num" type="number" min={0} max={20} value={d.maxAttempts} onChange={e => set({ maxAttempts: e.target.valueAsNumber || 0 })} /><small className="small">0 boʻlsa, cheklanmaydi</small></label>
+    </Section>}
+  </aside></div>
 }
 
 const blank = (): Option => ({ id: newId(), text: '', correct: false, pair: '' })
 
 function OptionRows({ q, set }: { q: Question; set: (o: Option[]) => void }) {
-  if (q.kind === 'long') return null
+  if (byTeacher(q.kind)) return null
   const choice = q.kind === 'single' || q.kind === 'multiple'
   const edit = (id: string, patch: Partial<Option>) => set(q.options.map(o => (o.id === id ? { ...o, ...patch } : o)))
   return <div className="stack" style={{ gap: 10 }}>

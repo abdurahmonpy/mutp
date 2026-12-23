@@ -1,0 +1,112 @@
+/* Mato sahnasi */
+.silk { position: absolute; inset: 0; pointer-events: none; }
+.silk canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+.silk[data-live] canvas { opacity: 1; }
+.silk img { display: none; width: 100%; height: 100%; object-fit: cover; }
+.silk[data-flat] img { display: block; }
+.silk-bolt[data-flat] img { position: absolute; inset: 55% 0 0; height: 45%; }
+
+/* To'q muqova ustidagi menyu */
+.top.over { position: absolute; inset: 0 0 auto; background: none; color: var(--cream); z-index: 8; }
+.top.over .menu-list { color: var(--ink); }
+.top.over .icon { color: inherit; } .top.over .icon:hover { background: rgb(255 255 255 / .12); }
+.top.over .btn { --face: var(--cream); --side: rgb(0 0 0 / .4); color: #2b0a18; }
+
+/* Bosh sahifa: muqova */
+.opening { position: relative; isolation: isolate; overflow: hidden; background: var(--deep); color: var(--cream); transition: background-color .8s; min-height: min(100svh, 940px); display: grid; }
+.opening::before { content: ''; position: absolute; inset: 0; z-index: -2; background: radial-gradient(90% 75% at 78% 58%, color-mix(in oklab, var(--main), transparent 42%), transparent 70%); }
+.opening > .silk { z-index: -1; inset: 26% 0 -4% 0; }
+.opening > .page { padding: clamp(104px, 14vh, 150px) 0 clamp(300px, 40vh, 380px); display: grid; gap: clamp(22px, 3.4vh, 34px); align-content: start; }
+.opening h1 { font-size: clamp(2.8rem, 7.7vw, 7.4rem); letter-spacing: -.06em; line-height: .92; }
+.opening .ask { display: grid; gap: 14px; max-width: 520px; }
+.opening .lead { max-width: 30em; opacity: .92; }
+.join { display: flex; gap: 8px; padding: 7px; border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 50px -20px rgb(0 0 0 / .6); }
+.join:focus-within { outline: 3px solid var(--gold); outline-offset: 3px; }
+.join input { flex: 1; min-width: 0; border: 0; padding: 0 16px; font-size: 1.1rem; font-weight: 500; background: none; outline: none; }
+.join .btn { border-radius: 14px; min-height: 52px; translate: 0 -3px; }
+.dyes { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.dyes button { width: 38px; height: 38px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .35), 0 3px 0 rgb(0 0 0 / .35); transition: scale .15s; }
+.dyes button:hover { scale: 1.12; }
+.dyes button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--deep), 0 0 0 6px var(--cream); }
+.dyes .add { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: conic-gradient(#c2143c, #f2a71b, #2f9e5b, #007179, #23409f, #6a2b86, #c2143c); cursor: pointer; box-shadow: 0 3px 0 rgb(0 0 0 / .35); }
+.dyes .add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.dyes .add:focus-within { outline: 3px solid var(--gold); outline-offset: 3px; }
+@media (min-width: 1000px) { .opening > .page { grid-template-columns: minmax(0, 1fr) minmax(0, 380px); column-gap: 40px; } .opening .ask { padding-top: 14px; } }
+@media (max-width: 640px) { .opening > .silk { inset: 44% -10% 0 -10%; } .opening > .page { padding: 92px 0 330px; } .join { flex-direction: column; } .join input { min-height: 50px; } }
+
+/* Bo'limlardan yig'iladigan sahifa: aylantirgan sari qatlamlar birlashadi */
+.build { height: 260vh; margin-top: 0; background: linear-gradient(var(--wash), var(--paper)); }
+.build > div { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; align-items: center; }
+.build .page { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px 48px; align-items: center; }
+.build h2 { font-size: clamp(2rem, 4.4vw, 3.6rem); letter-spacing: -.05em; line-height: .98; }
+.build .say { display: grid; gap: 18px; justify-items: start; position: relative; z-index: 2; }
+.scene { perspective: 1900px; height: 100%; display: grid; place-items: center; }
+.sheets { --q: calc(1 - var(--p, 1)); position: relative; width: min(100%, 560px); display: grid; gap: 0; transform-style: preserve-3d;
+  transform: rotateX(calc(var(--q) * 54deg)) rotateZ(calc(var(--q) * -34deg)) scale(calc(1 - var(--q) * .24)); }
+.sheets > * { background: var(--paper); padding: 20px 24px; transform: translateZ(calc(var(--q) * (var(--n) - 2) * 112px)); transform-style: flat; backface-visibility: hidden;
+  border-radius: calc(var(--q) * 16px); box-shadow: 0 calc(var(--q) * 34px) calc(var(--q) * 50px) calc(var(--q) * -14px) rgb(50 10 40 / .42), 0 0 0 1px rgb(60 20 50 / calc(var(--q) * .08)); }
+.sheets > :first-child { border-radius: 18px 18px calc(var(--q) * 16px) calc(var(--q) * 16px); } .sheets > :last-child { border-radius: calc(var(--q) * 16px) calc(var(--q) * 16px) 18px 18px; }
+.sheets::before { content: ''; position: absolute; inset: 0; border-radius: 18px; box-shadow: 0 50px 90px -30px rgb(50 10 40 / calc(.55 * var(--p, 1))), 0 0 0 1px var(--line); }
+.sh-top { position: relative; overflow: hidden; padding: 0 !important; height: 168px; color: var(--cream); background: var(--deep) !important; }
+.sh-top > .cloth { position: absolute; inset: 0 0 0 46%; }
+.sh-top > p { position: absolute; left: 24px; bottom: 18px; max-width: 48%; font-size: 1.7rem; overflow-wrap: anywhere; }
+.sh-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; font-size: .8rem; font-weight: 500; }
+.sh-three .cloth { aspect-ratio: 4 / 3; border-radius: 9px; margin-bottom: 6px; }
+.sh-text { display: grid; gap: 4px; font-size: .84rem; }
+.sh-end { background: var(--main) !important; color: #fff; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: .92rem; }
+.sh-end span { background: #fff; color: var(--main); padding: 5px 12px; border-radius: 8px; font-size: .82rem; }
+@media (max-width: 860px) {
+  .build { height: 230vh; } .build .page { grid-template-columns: 1fr; gap: 0; } .build > div { align-items: start; padding-top: 72px; }
+  .build h2 { font-size: 2.1rem; } .scene { height: 56vh; } .sheets { width: min(100%, 380px); } .sh-top { height: 128px; } .sh-top > p { font-size: 1.3rem; } .sheets > * { padding: 13px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .build { height: auto; padding: 80px 0; } .build > div { position: static; height: auto; } }
+
+/* Pul: karta va chek */
+.money { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 72px; align-items: center; }
+.money h2, .weaving h2, .sec > h2, .sec .split h2, .split > h2, .split > div > h2 { font-size: clamp(1.9rem, 3.7vw, 3rem); letter-spacing: -.045em; line-height: 1; }
+.desk3d { position: relative; perspective: 1400px; min-height: 430px; display: grid; place-items: center; }
+.plastic { position: absolute; width: min(74%, 360px); aspect-ratio: 1.586; right: 4%; top: 2%; border-radius: 20px; overflow: hidden; color: #fff; background: var(--deep);
+  transform: rotateY(-24deg) rotateX(16deg) rotateZ(7deg); box-shadow: 1px 1px 0 #0003, 2px 2px 0 #0003, 3px 3px 0 #0003, 4px 5px 0 #0002, -30px 60px 70px -30px rgb(60 10 40 / .55); transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
+.plastic .cloth { position: absolute; inset: 0; } .plastic .cloth::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, color-mix(in srgb, var(--deep), transparent 4%) 34%, color-mix(in srgb, var(--deep), transparent 78%)), linear-gradient(120deg, transparent 38%, rgb(255 255 255 / .28) 48%, transparent 58%); }
+.plastic p { position: absolute; left: 24px; } .plastic .no { bottom: 44px; font: 600 1.2rem/1 var(--display); letter-spacing: .05em; } .plastic .who { bottom: 20px; font-size: .84rem; opacity: .85; } .plastic .amt { top: 22px; font: 600 1.05rem/1 var(--display); }
+.slip { position: relative; z-index: 1; width: min(100%, 440px); margin: 150px auto 0 0; background: var(--paper); border-radius: 24px; padding: 24px; display: grid; gap: 16px; transform: rotateY(9deg) rotateX(5deg); transition: transform .8s cubic-bezier(.2, .8, .2, 1); box-shadow: 0 0 0 1px var(--line), 0 50px 80px -34px rgb(60 10 40 / .5); }
+.desk3d[data-paid] .plastic { transform: rotateY(-8deg) rotateX(6deg) rotateZ(-3deg) translate3d(-6%, -8%, 60px); } .desk3d[data-paid] .slip { transform: none; }
+@media (max-width: 860px) { .money { grid-template-columns: 1fr; } .plastic { right: 0; } }
+
+/* Dastgoh: dars tugagan sari mato to'qiladi */
+.weaving { background: var(--deep); color: var(--cream); padding: clamp(56px, 8vw, 104px) 0; overflow: hidden; }
+.weaving .page { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 18px 72px; align-items: end; }
+.weaving .loombox { position: relative; height: clamp(190px, 25vw, 330px); margin: 18px 0 12px; }
+.pegs { display: flex; flex-wrap: wrap; gap: 8px; }
+.pegs button { min-width: 46px; min-height: 46px; padding: 0 14px; border-radius: 14px; font-weight: 600; background: rgb(255 255 255 / .1); box-shadow: 0 4px 0 rgb(0 0 0 / .3); translate: 0 -2px; text-align: center; transition: translate .12s, box-shadow .12s, background .2s; }
+.pegs button:hover { background: rgb(255 255 255 / .18); } .pegs button:active { translate: 0 1px; box-shadow: 0 1px 0 rgb(0 0 0 / .3); }
+.pegs button[aria-pressed=true] { background: var(--gold); color: #2b1503; }
+@media (max-width: 860px) { .weaving .page { grid-template-columns: 1fr; } .weaving .loombox { margin-inline: -20%; } }
+
+/* Kurs kartasi: buriladigan 3D quti */
+.course { perspective: 1100px; }
+.course .cloth { position: relative; aspect-ratio: 4 / 3; border-radius: 20px; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s;
+  box-shadow: 0 5px 0 color-mix(in oklab, var(--main), #000 42%), 0 26px 38px -24px color-mix(in oklab, var(--deep), transparent 25%); }
+.course:hover .cloth { transition-duration: .1s, .35s; box-shadow: 0 9px 0 color-mix(in oklab, var(--main), #000 42%), 0 44px 52px -26px color-mix(in oklab, var(--deep), transparent 15%); }
+.course .cloth::after, .shine::after { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity .3s; pointer-events: none; background: radial-gradient(420px circle at var(--gx, 50%) var(--gy, 0%), rgb(255 255 255 / .42), transparent 55%); }
+.course:hover .cloth::after, .shine:hover::after { opacity: 1; }
+.course > .stack { padding: 4px 4px 0; }
+.course:hover h3 { color: var(--main); }
+
+/* So'nggi chaqiriq va sayt oxiri */
+.closing { position: relative; isolation: isolate; overflow: hidden; margin-top: clamp(64px, 10vw, 136px); min-height: 480px; display: grid; place-items: center; background: var(--deep); color: var(--cream); }
+.closing > .silk { z-index: -1; }
+.closing .paper { background: var(--paper); color: var(--ink); border-radius: 28px; padding: clamp(28px, 5vw, 56px); display: grid; gap: 18px; justify-items: start; max-width: 620px; margin: 56px 18px; box-shadow: 0 50px 90px -30px rgb(0 0 0 / .6); }
+.closing h2 { font-size: clamp(2rem, 4.6vw, 3.4rem); letter-spacing: -.05em; line-height: .96; }
+.foot { background: var(--ink); color: var(--cream); overflow: hidden; margin-top: clamp(56px, 9vw, 120px); }
+.closing + .foot, main:has(> .closing:last-child) + .foot { margin-top: 0; }
+.foot .page { padding-top: 40px; display: grid; gap: 28px; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 8px 30px; } .foot a { text-decoration: none; font-weight: 500; } .foot a:hover { text-decoration: underline; }
+.wordmark { font: 700 clamp(3.6rem, 17.6vw, 15.4rem)/.8 var(--display); font-variation-settings: 'SHRP' 100; letter-spacing: -.07em; margin: 0 0 -.13em -.05em; white-space: nowrap; color: color-mix(in oklab, var(--cream), var(--ink) 84%); }
+.does dt { font-size: 1.3rem; }
+@media print { .foot, .closing { display: none; } }
+
+@media (min-width: 1000px) { .led > :first-child { grid-column: span 2; } .led > :first-child .cloth { aspect-ratio: 8.2 / 3; } .led > :first-child h3 { font-size: 1.7rem; } }
+.shine { position: relative; }
+.buy .shine { transform: perspective(900px) rotateX(calc(var(--rx, 0deg) * .6)) rotateY(calc(var(--ry, 0deg) * .6)); transition: transform .3s; }
+.outcomes li::before { border-color: var(--main); }

@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from apps.users.serializers import UserProfileSerializer
+from .grading import public_options
 from .models import Category, Course, Module, Lesson, Enrollment, LessonProgress, Review, Certificate, Question, AnswerOption, QuizAttempt, SavedCourse, LessonResource, Homework, HomeworkResource, HomeworkSubmission, CourseInviteLink, EnrollmentRequest
 
 User = get_user_model()
@@ -123,12 +124,12 @@ class InstructorMiniSerializer(serializers.ModelSerializer):
     rating = serializers.SerializerMethodField()
     students_count = serializers.SerializerMethodField()
     courses_count = serializers.SerializerMethodField()
-    bio = serializers.CharField(source='teacherprofile.bio', default='')
-    specialization = serializers.CharField(source='teacherprofile.specialization', default='')
+    specialization = serializers.CharField(source='teacher_profile.specialization', default='')
+    shop_handle = serializers.CharField(source='shop.handle', default='')
 
     class Meta:
         model = User
-        fields = ['id', 'full_name', 'avatar', 'bio', 'specialization',
+        fields = ['id', 'full_name', 'avatar', 'bio', 'specialization', 'shop_handle',
                   'rating', 'students_count', 'courses_count']
 
     def get_full_name(self, obj):
@@ -230,11 +231,14 @@ class AnswerOptionSerializer(serializers.ModelSerializer):
 
 
 class QuestionSerializer(serializers.ModelSerializer):
-    options = AnswerOptionSerializer(many=True, read_only=True)
+    options = serializers.SerializerMethodField()
 
     class Meta:
         model = Question
-        fields = ['id', 'text', 'order', 'options']
+        fields = ['id', 'text', 'kind', 'order', 'options']
+
+    def get_options(self, obj):
+        return public_options(obj)
 
 
 class LessonResourceSerializer(serializers.ModelSerializer):

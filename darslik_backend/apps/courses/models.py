@@ -220,6 +220,11 @@ class Lesson(models.Model):
 
     is_free_preview  = models.BooleanField(default=False)
 
+    # Konstruktor: matn, video, audio, rasm, fayl va tugma bloklari
+    blocks           = models.JSONField(default=list, blank=True)
+    pass_percent     = models.PositiveSmallIntegerField(default=70)
+    max_attempts     = models.PositiveSmallIntegerField(default=0)  # 0 = cheksiz
+
     # Homework specifics
     homework_description = models.TextField(blank=True)
     homework_deadline_days = models.PositiveIntegerField(null=True, blank=True)
@@ -370,6 +375,13 @@ class Certificate(models.Model):
 
 class Question(models.Model):
     """Test savoli"""
+    class Kind(models.TextChoices):
+        SINGLE   = 'single', 'Bitta javob'
+        MULTIPLE = 'multiple', 'Bir nechta javob'
+        SHORT    = 'short', 'Qisqa javob'
+        ORDER    = 'order', 'Tartiblash'
+
+    kind = models.CharField(max_length=10, choices=Kind, default=Kind.SINGLE)
     lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name='questions', null=True, blank=True)
     homework = models.ForeignKey('Homework', on_delete=models.CASCADE, related_name='questions', null=True, blank=True)
     text = models.TextField()
@@ -389,6 +401,7 @@ class AnswerOption(models.Model):
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name='options')
     text = models.CharField(max_length=300)
     is_correct = models.BooleanField(default=False)
+    position = models.PositiveSmallIntegerField(default=0)  # tartiblash savolidagi to'g'ri o'rni
 
     class Meta:
         verbose_name = "Javob varianti"

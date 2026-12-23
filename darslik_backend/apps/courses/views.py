@@ -33,6 +33,12 @@ from .serializers import (
 )
 
 
+import logging
+from django.db import DatabaseError, transaction
+from .grading import is_correct
+
+logger = logging.getLogger(__name__)
+
 class CoursePagination(PageNumberPagination):
     page_size = 12
     page_size_query_param = 'page_size'
@@ -351,28 +357,28 @@ class LessonQuizSubmitView(APIView):
         if total == 0:
             return error_response(message="Ushbu dars uchun test savollari mavjud emas", status_code=400)
 
+        used = QuizAttempt.objects.filter(student=request.user, lesson=lesson).count()
+        if lesson.max_attempts and used >= lesson.max_attempts:
+            return error_response(message="Urinishlar tugadi", status_code=400)
+
         correct_count = 0
         results = []
 
-        for q in questions:
-            selected_option_id = answers.get(str(q.id))
-            correct_option = AnswerOption.objects.filter(question=q, is_correct=True).first()
-            is_correct = False
-            if selected_option_id and correct_option and int(selected_option_id) == correct_option.id:
-                correct_count += 1
-                is_correct = True
-            
-            results.append({
-                "question_id": q.id,
-                "is_correct": is_correct,
-                "correct_option_id": correct_option.id if correct_option else None
-            })
+        for q in questions.prefetch_related('options'):
+            right = is_correct(q, answers.get(str(q.id)))
+            correct_count += right
+            result = {"question_id": q.id, "is_correct": right}
+            # Urinishlar cheklanmagan bo'lsagina to'g'ri variant ko'rsatiladi
+            if q.kind == 'single' and not lesson.max_attempts:
+                option = next((o for o in q.options.all() if o.is_correct), None)
+                result["correct_option_id"] = option.id if option else None
+            results.append(result)
 
         score = (correct_count / total) * 100.0
-        is_passed = score >= 70.0
+        is_passed = score >= lesson.pass_percent
 
         # Check if already passed before
-        already_passed = QuizAttempt.objects.filter(student=request.user, lesson=lesson, score__gte=70.0).exists()
+        already_passed = QuizAttempt.objects.filter(student=request.user, lesson=lesson, score__gte=lesson.pass_percent).exists()
 
         # Save attempt
         QuizAttempt.objects.create(
@@ -383,7 +389,12 @@ class LessonQuizSubmitView(APIView):
 
         # Check and award badges
         from apps.gamification.services import check_and_award_badges
-        check_and_award_badges(request.user)
+        try:
+            with transaction.atomic():
+                check_and_award_badges(request.user)
+        except DatabaseError:
+            # Nishonlar jadvali bo'lmasa ham test natijasi saqlanishi kerak
+            logger.warning("Nishon berib bo'lmadi", exc_info=True)
 
         # Update progress
         progress, created = LessonProgress.objects.get_or_create(
@@ -688,8 +699,10 @@ class TeacherCourseDetailView(APIView):
         except Course.DoesNotExist:
             return error_response(message="Kurs topilmadi", status_code=404)
 
-        serializer = CourseDetailSerializer(course, context={'request': request})
-        return success_response(data=serializer.data, message="Kurs ma'lumotlari")
+        data = dict(CourseDetailSerializer(course, context={'request': request}).data)
+        data.update(status=course.status, category_id=course.category_id, is_private=course.is_private,
+                    require_approval=course.require_approval, max_students=course.max_students)
+        return success_response(data=data, message="Kurs ma'lumotlari")
 
     def delete(self, request, slug):
         try:

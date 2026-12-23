@@ -1,0 +1,95 @@
+import type { Metadata } from 'next'
+import { asc, eq } from 'drizzle-orm'
+import Link from 'next/link'
+import { notFound, redirect } from 'next/navigation'
+import { addComment, finishLesson } from '@/app/actions'
+import { LessonBody } from '@/components/body'
+import { Form } from '@/components/form'
+import { LessonQuiz } from '@/components/lesson-quiz'
+import { Header } from '@/components/ui'
+import { currentUser } from '@/lib/auth'
+import { lessonAttempts, openLesson } from '@/lib/core/learning'
+import { getDb } from '@/lib/db'
+import { day, time } from '@/lib/format'
+import { publicQuestion } from '@/lib/quiz'
+import { comments, users } from '@/lib/schema'
+
+export const metadata: Metadata = { title: 'Dars', robots: 'noindex' }
+
+export default async function LessonPage({ params }: PageProps<'/oqish/[slug]/[lesson]'>) {
+  const { slug, lesson: raw } = await params
+  const id = /^\d{1,9}$/.test(raw) ? Number(raw) : 0
+  const [db, user] = [await getDb(), await currentUser()]
+  const open = await openLesson(db, user, id)
+  if (!open || open.course.slug !== slug) notFound()
+  if (!open.allowed) redirect(open.enrollment ? `/oqish/${slug}` : user ? `/k/${slug}` : `/kirish?keyin=/oqish/${slug}/${id}`)
+  const { lesson, course, enrollment, plan, done, locked, isOwner } = open
+
+  const flat = plan.flatMap(m => m.lessons)
+  const at = flat.findIndex(l => l.id === id)
+  const reachable = (l?: (typeof flat)[number]) => l && !locked.has(l.id) && (enrollment || isOwner || l.freePreview) ? l : null
+  const [prev, next] = [reachable(flat[at - 1]), reachable(flat[at + 1])]
+  const isDone = done.has(id)
+  const tries = enrollment ? await lessonAttempts(db, enrollment.id, id) : []
+  const waiting = tries.some(t => t.pending)
+  const left = lesson.maxAttempts ? lesson.maxAttempts - tries.length : Infinity
+  const graded = tries.filter(t => !t.pending)
+  const comment = tries.find(t => t.comment)?.comment
+  const talk = await db.select({ c: comments, author: users.name }).from(comments).innerJoin(users, eq(users.id, comments.authorId))
+    .where(eq(comments.lessonId, id)).orderBy(asc(comments.id))
+  const afterThis = flat[at + 1] ? `/oqish/${slug}/${flat[at + 1].id}` : '/oqish'
+
+  return <>
+    <Header />
+    <div className="learn">
+      <nav className="toc" aria-label="Kurs dasturi">
+        <Link href={enrollment ? '/oqish' : `/k/${slug}`} className="small mute" style={{ display: 'block' }}>{enrollment ? 'Oʻqishim' : 'Kurs sahifasi'}</Link>
+        <p><strong>{course.title}</strong></p>
+        {enrollment && <p className="small mute num">{flat.length} darsdan {done.size} tasi tugadi</p>}
+        {plan.map(m => <div key={m.id}><h3>{m.title}</h3><ol>{m.lessons.map(l => {
+          const ok = reachable(l)
+          const row = <><i className={`st${done.has(l.id) ? ' done' : ''}`} /><span>{l.title}{done.has(l.id) && <span className="sr"> (tugagan)</span>}{!ok && <span className="sr"> (yopiq)</span>}</span></>
+          return <li key={l.id}>{ok ? <Link href={`/oqish/${slug}/${l.id}`} aria-current={l.id === id ? 'page' : undefined}>{row}</Link> : <span className="off">{row}</span>}</li>
+        })}</ol></div>)}
+      </nav>
+      <main className="lesson">
+        <h1>{lesson.title}</h1>
+        {isOwner && <p className="note">Darsni oʻquvchi koʻzi bilan koʻryapsiz. <Link href={`/ustoz/kurslar/${course.id}/dars/${id}`}>Tahrirlash</Link></p>}
+        {lesson.blocks.length > 0 && <LessonBody blocks={lesson.blocks} />}
+        {lesson.questions.length > 0 && <section className="stack loose">
+          <div className="stack tight"><h2>{lesson.questions.every(q => q.kind === 'long') ? 'Topshiriq' : 'Test'}</h2>
+            <p className="mute">{lesson.questions.length > 1 && `Oʻtish uchun ${lesson.passPercent}% kerak.`}{lesson.maxAttempts > 0 && ` Jami ${lesson.maxAttempts} ta urinish, ${Math.max(0, left)} tasi qoldi.`}{graded.length > 0 && ` Eng yaxshi natijangiz: ${Math.round(Math.max(...graded.map(t => t.score)))}%.`}</p></div>
+          {comment && <div className="note"><strong>Ustoz izohi</strong><p style={{ whiteSpace: 'pre-line' }}>{comment}</p></div>}
+          {!enrollment ? <p className="note">{isOwner ? 'Testni oʻquvchilar yechadi.' : 'Testni yechish uchun kursga yoziling.'}</p>
+            : <LessonQuiz key={id} lessonId={id} questions={lesson.questions.map(publicQuestion)} passPercent={lesson.passPercent} canTry={!waiting && !isDone && left > 0}>
+              {waiting ? <p className="note warn">Javobingizni ustoz tekshirmoqda. Natija shu yerda chiqadi.</p>
+                : isDone ? <p className="note ok">Siz bu testdan oʻtgansiz.</p>
+                  : <p className="note bad">Urinishlar tugagan. Ustozga pastdagi savollar boʻlimida yozing.</p>}
+            </LessonQuiz>}
+        </section>}
+        <div className="nextbar">
+          {prev ? <Link className="btn line" href={`/oqish/${slug}/${prev.id}`}>Oldingi dars</Link> : <span />}
+          {enrollment && !isDone && !lesson.questions.length ? <Form action={finishLesson.bind(null, id, afterThis)} submit={flat[at + 1] ? 'Tugatdim, keyingisi' : 'Kursni tugatish'} className="" />
+            : next ? <Link className="btn" href={`/oqish/${slug}/${next.id}`}>Keyingi dars</Link>
+              : !enrollment && !isOwner ? <Link className="btn" href={`/k/${slug}`}>Toʻliq kursni olish</Link>
+                : enrollment?.certificateCode ? <Link className="btn" href={`/sertifikat/${enrollment.certificateCode}`}>Sertifikatni ochish</Link> : <span />}
+        </div>
+        {(enrollment || isOwner || talk.length > 0) && <section className="stack" id="savollar"><h2>Savollar</h2>
+          {talk.filter(t => !t.c.parentId).map(t => <article key={t.c.id} className="panel stack">
+            <Comment t={t} owner={open.school.ownerId} />
+            {talk.filter(r => r.c.parentId === t.c.id).map(r => <div key={r.c.id} style={{ paddingLeft: 20, borderLeft: '2px solid var(--line)' }}><Comment t={r} owner={open.school.ownerId} /></div>)}
+            {(enrollment || isOwner) && <details><summary className="link small" style={{ cursor: 'pointer' }}>Javob yozish</summary>
+              <Form key={talk.length} action={addComment.bind(null, id, t.c.id)} submit="Javobni yuborish" button="btn sm" className="stack"><textarea className="in" name="text" aria-label="Javob" required style={{ marginTop: 10 }} /></Form></details>}
+          </article>)}
+          {(enrollment || isOwner) && <Form key={`new${talk.length}`} action={addComment.bind(null, id, null)} submit="Savolni yuborish" button="btn line">
+            <label className="field"><span>{isOwner ? 'Oʻquvchilarga yozish' : 'Tushunmagan joyingizni soʻrang'}</span><textarea className="in" name="text" required /></label></Form>}
+        </section>}
+      </main>
+    </div>
+  </>
+}
+
+function Comment({ t, owner }: { t: { c: typeof comments.$inferSelect; author: string }; owner: number }) {
+  return <div className="stack tight"><p className="small"><strong>{t.author}</strong> {t.c.authorId === owner && <span className="tag">Ustoz</span>} <span className="mute">{day(t.c.createdAt)}, {time(t.c.createdAt)}</span></p>
+    <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{t.c.text}</p></div>
+}

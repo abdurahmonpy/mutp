@@ -1,0 +1,88 @@
+'use client'
+import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { FormState } from '@/lib/auth'
+
+type Action = (state: FormState, data: FormData) => Promise<FormState>
+
+/** Xatoda yozilgan ma'lumot o'chib ketmaydi, natija formaning o'zida ko'rinadi. */
+export function Form({ action, children, submit, className = 'stack', button = 'btn', confirm: ask, onDone, showOk }: {
+  action: Action; children?: ReactNode; submit?: ReactNode; className?: string; button?: string; confirm?: string; onDone?: () => void; showOk?: boolean
+}) {
+  const [state, dispatch, pending] = useActionState(action, null)
+  const done = useRef(onDone)
+  done.current = onDone
+  useEffect(() => { if (state?.ok) done.current?.() }, [state])
+  return (
+    <form className={className} onSubmit={e => {
+      e.preventDefault()
+      if (ask && !window.confirm(ask)) return
+      const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter)
+      startTransition(() => dispatch(data))
+    }}>
+      {children}
+      {state?.error && <p className="note bad" role="alert">{state.error}</p>}
+      {showOk && state?.ok && !pending && <p className="note ok" role="status">{state.ok}</p>}
+      {submit && <button className={button} disabled={pending}>{submit}</button>}
+    </form>
+  )
+}
+
+export function uploadFile(file: File, query: Record<string, string>, onProgress?: (p: number) => void) {
+  return new Promise<{ id: string; url: string; name: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/api/upload?${new URLSearchParams({ ...query, name: file.name })}`)
+    xhr.responseType = 'json'
+    xhr.upload.onprogress = e => onProgress?.(e.loaded / e.total)
+    xhr.onload = () => (xhr.status === 200 ? resolve(xhr.response) : reject(new Error(xhr.response?.error ?? 'Fayl yuklanmadi. Qayta urining.')))
+    xhr.onerror = () => reject(new Error('Internet uzildi. Qayta urining.'))
+    xhr.send(file)
+  })
+}
+
+export function FileDrop({ name, access, course, accept, label, hint, initial, preview = true, onUploaded }: {
+  name?: string; access: 'public' | 'course' | 'receipt'; course?: number; accept: string; label: string; hint: string
+  initial?: string | null; preview?: boolean; onUploaded?: (f: { id: string; url: string; name: string }) => void
+}) {
+  const [file, setFile] = useState<{ id: string; name: string } | null>(initial ? { id: initial, name: '' } : null)
+  const [progress, setProgress] = useState<number | null>(null)
+  const [error, setError] = useState('')
+  const [over, setOver] = useState(false)
+
+  async function take(f?: File) {
+    if (!f) return
+    setError(''); setProgress(0)
+    try {
+      const done = await uploadFile(f, { access, ...(course ? { course: String(course) } : {}) }, setProgress)
+      setFile(done); onUploaded?.(done)
+    } catch (e) { setError((e as Error).message) }
+    setProgress(null)
+  }
+  const isImage = file && !/\.pdf$/i.test(file.name)
+  return (
+    <div className="stack tight">
+      <label className={`drop${over ? ' over' : ''}`}
+        onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+        onDrop={e => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]) }}>
+        <input type="file" className="sr" accept={accept} onChange={e => { take(e.target.files?.[0]); e.target.value = '' }} />
+        {file && preview && isImage && <img src={`/f/${file.id}`} alt="Yuklangan rasm" />}
+        <strong>{progress !== null ? `Yuklanmoqda: ${Math.round(progress * 100)}%` : file ? (file.name || 'Yuklangan') : label}</strong>
+        <span className="small mute">{file ? 'Almashtirish uchun bosing' : hint}</span>
+        {progress !== null && <span className="meter"><i style={{ width: `${progress * 100}%` }} /></span>}
+      </label>
+      {name && <input type="hidden" name={name} value={file?.id ?? ''} />}
+      {error && <p className="note bad" role="alert">{error}</p>}
+    </div>
+  )
+}
+
+export function Copy({ text, children }: { text: string; children: ReactNode }) {
+  const [done, setDone] = useState(false)
+  return <button type="button" className="btn line sm" onClick={async () => {
+    await navigator.clipboard.writeText(text)
+    setDone(true); setTimeout(() => setDone(false), 1800)
+  }}>{done ? 'Nusxa olindi' : children}</button>
+}
+
+export function PrintButton() {
+  return <button className="btn noprint" onClick={() => window.print()}>Chop etish yoki PDF saqlash</button>
+}

@@ -17,6 +17,14 @@ export function day(d: Date) {
   return `${t.getUTCDate()}-${MONTHS[t.getUTCMonth()]}`
 }
 export const dayYear = (d: Date) => `${day(d)}, ${tashkent(d).getUTCFullYear()}`
+/** Yaqin vaqt so'z bilan, eskisi sana bilan. */
+export function ago(d: Date, now = new Date()) {
+  const min = Math.floor((now.getTime() - d.getTime()) / 60_000)
+  if (min < 1) return 'hozirgina'
+  if (min < 60) return `${min} daqiqa oldin`
+  const days = Math.round((Date.parse(tashkent(now).toISOString().slice(0, 10)) - Date.parse(tashkent(d).toISOString().slice(0, 10))) / 86400_000)
+  return days === 0 ? `bugun ${time(d)}` : days === 1 ? `kecha ${time(d)}` : days < 7 ? `${days} kun oldin` : day(d)
+}
 export const time = (d: Date) => tashkent(d).toISOString().slice(11, 16)
 
 const CYR: Record<string, string> = {

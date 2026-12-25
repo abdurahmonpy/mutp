@@ -4,16 +4,19 @@ import { day, tashkent } from '@/lib/format'
 import { query, RANGES, type Search } from '@/lib/desk'
 import type { Bar } from './charts'
 import { Icon, type IconName } from './icons'
+import { Stage, type Thing } from './stage'
 
 export const Head = ({ title, hint, back, children }: { title: ReactNode; hint?: ReactNode; back?: { href: string; label: string }; children?: ReactNode }) => (
   <header className="head"><div>{back && <Link href={back.href} className="crumb"><Icon name="left" size={16} />{back.label}</Link>}<h1>{title}</h1>{hint && <p className="mute">{hint}</p>}</div>
     {children && <div className="row">{children}</div>}</header>
 )
+/** Bo'sh sahifada belgi o'rniga mavzuga mos 3D buyum turadi. */
+const THING: Partial<Record<IconName, Thing['shape']>> = { book: 'kitob', award: 'muhr', star: 'muhr', check: 'muhr', people: 'doppi', quiz: 'qalam', text: 'qalam', chart: 'galtak', wallet: 'piyola', send: 'galtak', ticket: 'top' }
 export const Blank = ({ icon, title, children, action }: { icon: IconName; title: string; children?: ReactNode; action?: ReactNode }) => (
-  <div className="blank"><Icon name={icon} size={32} /><h2>{title}</h2>{children && <p>{children}</p>}{action}</div>
+  <div className="blank">{THING[icon] ? <div className="blank-stage"><Stage things={[{ shape: THING[icon], palette: 'anor', seed: title, at: [0, 0], size: 1.9, turn: [.2, -.4, THING[icon] === 'qalam' ? -.6 : .06] }]} /></div> : <Icon name={icon} size={32} />}<h2>{title}</h2>{children && <p>{children}</p>}{action}</div>
 )
 export const Avatar = ({ name, big }: { name: string; big?: boolean }) => (
-  <span className={`ava${big ? ' big' : ''}`} aria-hidden>{name.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()}</span>
+  <span className={`ava h${1 + [...name].reduce((n, c) => n + c.charCodeAt(0), 0) % 5}${big ? ' big' : ''}`} aria-hidden>{name.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()}</span>
 )
 export const Meter = ({ value, label = 'Oʻzlashtirish' }: { value: number; label?: string }) => (
   <span className="meter" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={label}><i style={{ width: `${value}%` }} /></span>

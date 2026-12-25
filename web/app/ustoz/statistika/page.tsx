@@ -1,3 +1,4 @@
+import { Count } from '@/components/count'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Bars } from '@/components/charts'
@@ -19,11 +20,11 @@ export default async function Stats({ searchParams }: PageProps<'/ustoz/statisti
   return <>
     <Head title="Statistika"><Range sp={sp} value={days} /></Head>
     <div className="kpis">
-      <div><span className="k">Tushum</span><span className="v">{sum.amount ? som(sum.amount) : '0 soʻm'}</span><Delta now={sum.amount} before={sum.amountPrev} days={days} /></div>
-      <div><span className="k">Sotuvlar</span><span className="v">{sum.sales}</span><Delta now={sum.sales} before={sum.salesPrev} days={days} /></div>
-      <div><span className="k">Oʻrtacha toʻlov</span><span className="v">{sum.sales ? som(Math.round(sum.amount / sum.sales / 1000) * 1000) : '—'}</span></div>
-      <div><span className="k">Faol oʻquvchilar</span><span className="v">{sum.active}</span><span className="delta">Jami {sum.students} kishidan</span></div>
-      <Link href="/ustoz/oquvchilar?holat=stalled"><span className="k">Toʻxtab qolgan</span><span className="v">{sum.stalled}</span><span className="delta">Bir haftadan beri kirmagan</span></Link>
+      <div><span className="k">Tushum</span><Count>{String(sum.amount ? som(sum.amount) : '0 soʻm')}</Count><Delta now={sum.amount} before={sum.amountPrev} days={days} /></div>
+      <div><span className="k">Sotuvlar</span><Count>{String(sum.sales)}</Count><Delta now={sum.sales} before={sum.salesPrev} days={days} /></div>
+      <div><span className="k">Oʻrtacha toʻlov</span><Count>{String(sum.sales ? som(Math.round(sum.amount / sum.sales / 1000) * 1000) : '—')}</Count></div>
+      <div><span className="k">Faol oʻquvchilar</span><Count>{String(sum.active)}</Count><span className="delta">Jami {sum.students} kishidan</span></div>
+      <Link href="/ustoz/oquvchilar?holat=stalled"><span className="k">Toʻxtab qolgan</span><Count>{String(sum.stalled)}</Count><span className="delta">Bir haftadan beri kirmagan</span></Link>
     </div>
     <section className="card stack"><h2>Tushum</h2><Bars data={toBars(byDay)} title="Tushum" money /></section>
     <div className="cols even">

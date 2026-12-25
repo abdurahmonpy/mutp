@@ -8,7 +8,7 @@ import { Copy } from '@/components/form'
 import { Icon, Stars, type IconName } from '@/components/icons'
 import { ReviewForm } from '@/components/review-form'
 import { Silk } from '@/components/silk'
-import { Cover, Footer, Header, tint } from '@/components/ui'
+import { Book, Cover, Footer, Header, tint } from '@/components/ui'
 import { currentUser, myDesks } from '@/lib/auth'
 import { cleanSource } from '@/lib/core/commerce'
 import { outline } from '@/lib/core/learning'
@@ -70,7 +70,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<'/k
             {rules.reviews && score.n > 0 && <a href="#sharhlar" className="row" style={{ gap: 6 }}><Stars value={score.avg} /><strong>{score.avg.toFixed(1)}</strong><span>{score.n} ta sharh</span></a>}</div>
         </div>
       <aside className="buy">
-        <div className="cloth shine" data-tilt><Cover fileId={c.coverId} seed={c.title} palette={s.palette} alt="" /></div>
+        <div className="opens" data-tilt><Book cover={c.coverId} title={c.title} palette={s.palette} inside={plan.flatMap(m => m.lessons.map(l => l.title))} /></div>
         <div className="body">
           {mine && isActive(mine) ? <><p><strong>Bu kurs sizda bor.</strong></p><Link className="btn wide" href={`/oqish/${slug}`}>Darsga oʻtish</Link></>
             : isStaff ? <><p className="mute">Bu maktabingiz kursi. Oʻquvchilar bu yerda tariflarni koʻradi.</p><Link className="btn wide" href={`/ustoz/kurslar/${c.id}`}>Kursni tahrirlash</Link></>
@@ -96,15 +96,15 @@ export default async function CoursePage({ params, searchParams }: PageProps<'/k
         </div>
       </aside>
       <div className="details">
-        {c.outcomes.length > 0 && <section className="stack"><h2>Kurs oxirida</h2><ul className="outcomes">{c.outcomes.map(o => <li key={o}>{o}</li>)}</ul></section>}
+        {c.outcomes.length > 0 && <section className="stack gains"><h2>Kurs oxirida nimalarni bilasiz</h2><ul>{c.outcomes.map(o => <li key={o}><span><Icon name="check" size={18} /></span>{o}</li>)}</ul></section>}
         {plan.length > 0 && <section className="stack"><h2>Dasturi</h2>
-          <ol className="plan">{plan.map(m => (
-            <li key={m.id}><h3>{m.title}</h3>
-              <ol>{m.lessons.map(l => <li key={l.id}><span>{l.title}</span>{l.freePreview && <Link className="link small" href={`/oqish/${slug}/${l.id}`}>Bepul koʻrish</Link>}</li>)}</ol>
+          <ol className="plan">{plan.map((m, i) => (
+            <li key={m.id}><div className="stack tight"><h3>{m.title}</h3><p className="mute small">{i + 1}-modul, {m.lessons.length} ta dars</p></div>
+              <ol>{m.lessons.map(l => <li key={l.id}><span className={`type ${l.quiz ? 'quiz' : l.video ? '' : 'file'}`} aria-hidden><Icon name={l.quiz ? 'quiz' : l.video ? 'play' : 'text'} size={16} /></span><span className="grow">{l.title}</span>{l.freePreview && <Link className="link small" href={`/oqish/${slug}/${l.id}`}>Bepul koʻrish</Link>}</li>)}</ol>
             </li>))}
           </ol></section>}
         {c.description && <section className="stack"><h2>Batafsil</h2><p className="prose">{c.description}</p></section>}
-        <section className="stack"><h2>Ustoz</h2><p>{owner}, <Link href={`/u/${s.handle}`}>{s.name}</Link></p>{s.about && <p className="prose mute">{s.about}</p>}</section>
+        <section className="tutor"><Avatar name={owner} big /><div className="stack tight"><h2>{owner}</h2><p>{s.name} maktabi ustozi</p>{s.about && <p className="prose">{s.about}</p>}<div className="row"><Link href={`/u/${s.handle}`} className="btn glass sm">Maktabga kirish</Link>{s.telegram && <a href={`https://t.me/${s.telegram}`} target="_blank" rel="noopener" className="btn glass sm">Telegram kanali</a>}</div></div></section>
         {rules.reviews && (reviews.length > 0 || (mine && mayReview(done, total))) && <section className="stack" id="sharhlar"><h2>Sharhlar</h2>
           {mine && mayReview(done, total) && <ReviewForm courseId={c.id} initial={my ? { rating: my.rating, text: my.text } : undefined} />}
           <div>{reviews.map(({ r, name }) => <article key={r.enrollmentId} className="review">

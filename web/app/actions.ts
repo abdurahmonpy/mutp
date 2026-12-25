@@ -155,9 +155,9 @@ export async function sendQuiz(lessonId: number, answers: Answers) {
 }
 export async function finishLesson(lessonId: number, next: string, _: FormState) {
   return guard(async () => {
-    await learn.completeLesson(await getDb(), await requireUser(), lessonId)
+    const code = await learn.completeLesson(await getDb(), await requireUser(), lessonId)
     revalidatePath('/', 'layout')
-    redirect(safePath(next, '/kabinet'))
+    redirect(code ? `/sertifikat/${code}?yangi=1` : `${safePath(next, '/kabinet').split('?')[0]}?tugadi=${lessonId}`)
   })
 }
 export async function addComment(lessonId: number, parentId: number | null, _: FormState, d: FormData) {

@@ -69,7 +69,7 @@ function render(s: Section, d: Data, editing: boolean, hasCourses: boolean, base
         {!list.length ? <p className="st-none">Hali sotuvdagi kurs yoʻq.</p>
           : look === 'cards' ? <div className="st-cards">{list.map(c => <CourseCard key={c.id} c={c} showSchool={false} />)}</div>
             : <div className={look === 'big' ? 'st-big' : 'st-list'}>{list.map(c => <Link key={c.id} href={`/k/${c.slug}`} className={look === 'big' ? 'shine' : undefined} data-tilt={look === 'big' ? '' : undefined}>
-              <div className="cloth"><Cover fileId={c.coverId} seed={c.title} palette={c.palette} /></div>
+              <div className="cloth"><Cover course fileId={c.coverId} seed={c.title} palette={c.palette} /></div>
               <div><h3>{c.title}</h3>{c.summary && <p>{c.summary}</p>}<span className="small">{c.lessons} ta dars</span></div>
               {c.price !== null && <strong className="price">{som(c.price)}</strong>}</Link>)}</div>}
       </div></section>

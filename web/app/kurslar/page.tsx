@@ -3,12 +3,12 @@ import Link from 'next/link'
 import { CourseCard, Footer, Header } from '@/components/ui'
 import { Filters, Pick } from '@/components/desk'
 import { param, query } from '@/lib/desk'
-import { Silk } from '@/components/silk'
+import { Stage } from '@/components/stage'
 import { catalog, categories, SORTS } from '@/lib/queries'
 
 export const metadata: Metadata = { title: 'Kurslar' }
 
-const HUES = ['tun', 'firuza', 'nil', 'zafaron', 'binafsha', 'anor']
+const HUES = ['firuza', 'anor', 'zafaron', 'nil', 'binafsha']
 
 export default async function Catalog({ searchParams }: PageProps<'/kurslar'>) {
   const sp = await searchParams
@@ -16,10 +16,13 @@ export default async function Catalog({ searchParams }: PageProps<'/kurslar'>) {
   const filtered = !!(q || category || level || price)
   const [courses, cats] = await Promise.all([catalog({ q, category, level, free: price === 'bepul', sort }), categories()])
   const to = (c: string) => `/kurslar${query(sp, { yonalish: c })}`
+  // Har yo'nalish bozordagi bir top mato: bosilsa, shu yo'nalish ochiladi
+  const rolls = cats.slice(0, 5).map((c, i, a) => ({ shape: 'top' as const, palette: HUES[i % HUES.length], seed: c, label: c, href: to(c === category ? '' : c), on: c === category,
+    at: [a.length > 1 ? -.74 + 1.32 * i / (a.length - 1) : 0, -.5 - (i % 2) * .09] as [number, number], turn: [.24, 0, (i % 2 ? -.05 : .04)] as [number, number, number], size: a.length > 4 ? .92 : 1 }))
   return <>
     <main>
       <Header over />
-      <section className="shelf"><Silk mode="field" seed={category || 'Kurslar'} palette={HUES[Math.max(0, cats.indexOf(category ?? '') + 1) % HUES.length]} /><div className="page stack">
+      <section className="shelf"><Stage mode="stand" things={rolls} /><div className="page stack">
       <h1>{category || 'Nimani oʻrganamiz?'}</h1>
       <div><Filters action="/kurslar">
         <input className="in" type="search" name="q" defaultValue={q} placeholder="Kurs yoki maktab nomi" aria-label="Qidirish" />
@@ -32,7 +35,7 @@ export default async function Catalog({ searchParams }: PageProps<'/kurslar'>) {
         {['', ...cats].map(c => <Link key={c} href={to(c)} aria-current={c === category ? 'page' : undefined}>{c || 'Hammasi'}</Link>)}
       </nav>}
       {courses.length
-        ? <div className={`courses${!filtered && courses.length > 4 ? ' led' : ''}`}>{courses.map(c => <CourseCard key={c.id} c={c} />)}</div>
+        ? <div className={`courses${!filtered && courses.length > 4 ? ' led' : ''}`}>{courses.map((c, i) => <CourseCard key={c.id} c={c} wide={!i && !filtered && courses.length > 4} />)}</div>
         : <div className="empty"><p>{filtered ? 'Bu soʻrovga mos kurs topilmadi.' : 'Hali kurs joylanmagan.'}</p>
           {filtered ? <Link href="/kurslar" className="btn line">Hamma kurslar</Link> : <Link href="/maktab-ochish" className="btn">Birinchi kursni joylash</Link>}</div>}</div>
     </main>

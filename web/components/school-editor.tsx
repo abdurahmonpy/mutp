@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { saveSite } from '@/app/ustoz/actions'
-import { isPalette, palette as colorsOf, PALETTES } from '@/lib/adras'
+import { adrasUrl, isPalette, palette as colorsOf, PALETTES } from '@/lib/adras'
 import { slugify } from '@/lib/format'
 import { defOf, FONTS, fresh, KINDS, newId, preset, PRESETS, SHAPES, TONES, type Item, type Kind, type Page, type Section, type Site } from '@/lib/site'
 import { FileDrop } from './form'
@@ -178,8 +178,8 @@ function Look({ doc, school, change, usePreset }: { doc: Doc; school: Props['sch
   const own = !Object.hasOwn(PALETTES, doc.palette)
   return <div className="ed-form">
     <fieldset><legend>Rang</legend><div className="ed-dyes">
-      {Object.entries(PALETTES).map(([key, p]) => <button key={key} type="button" aria-pressed={key === doc.palette} onClick={() => change({ palette: key })}><img src={`/adras/${key}/${encodeURIComponent(school.name)}`} alt="" /><span>{p.name}</span></button>)}
-      <label data-on={own || undefined}><img src={`/adras/${own ? doc.palette : 'x-2f9e5b'}/${encodeURIComponent(school.name)}`} alt="" /><span>Oʻz rangim</span>
+      {Object.entries(PALETTES).map(([key, p]) => <button key={key} type="button" aria-pressed={key === doc.palette} onClick={() => change({ palette: key })}><img src={adrasUrl(key, school.name)} alt="" /><span>{p.name}</span></button>)}
+      <label data-on={own || undefined}><img src={adrasUrl(own ? doc.palette : 'x-2f9e5b', school.name)} alt="" /><span>Oʻz rangim</span>
         <input type="color" value={own ? `#${doc.palette.slice(2)}` : colorsOf(doc.palette).main} onChange={e => { const key = `x-${e.target.value.slice(1).toLowerCase()}`; if (isPalette(key)) change({ palette: key }, 'dye') }} aria-label="Oʻz rangingizni tanlang" /></label></div></fieldset>
     <Choice label="Sarlavha shrifti" value={theme.font} options={FONTS} onPick={v => set({ font: v as typeof theme.font })} show={k => <b className={`f-${k}`} style={{ fontFamily: 'var(--display)' }}>Aa</b>} />
     <Choice label="Burchaklar" value={theme.shape} options={SHAPES} onPick={v => set({ shape: v as typeof theme.shape })} show={k => <i className={`corner c-${k}`} />} />

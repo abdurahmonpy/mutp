@@ -2,8 +2,9 @@ import Link from 'next/link'
 import { currentUser, myDesk } from '@/lib/auth'
 import { bellItems } from '@/lib/queries'
 import { Bell } from './desk'
+import { Mark } from './mark'
 
-export { Cover, CourseCard, tint, type CourseCardData } from './card'
+export { Book, Cover, CourseCard, tint, type CourseCardData } from './card'
 
 /** `over`: to'q rangli muqova ustida turadigan shaffof ko'rinish. */
 export async function Header({ over = false }: { over?: boolean } = {}) {
@@ -11,7 +12,7 @@ export async function Header({ over = false }: { over?: boolean } = {}) {
   const [school, bell] = user ? await Promise.all([myDesk(), bellItems(user.id)]) : [null, null]
   return (
     <header className={over ? 'top over' : 'top'}><div className="page">
-      <Link href="/" className="mark">Ustozxona</Link>
+      <Link href="/" className="mark"><Mark />Ustozxona</Link>
       <nav aria-label="Asosiy">
         <Link href="/kurslar">Kurslar</Link>
         {user && bell ? <>

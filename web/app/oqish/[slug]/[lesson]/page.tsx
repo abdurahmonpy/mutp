@@ -9,8 +9,9 @@ import { Form } from '@/components/form'
 import { LessonQuiz } from '@/components/lesson-quiz'
 import { ReviewForm } from '@/components/review-form'
 import { NotePad } from '@/components/notepad'
+import { Cheer } from '@/components/cheer'
 import { Header, tint } from '@/components/ui'
-import { Weave } from '@/components/weave'
+import { Strip, Weave } from '@/components/weave'
 import { currentUser } from '@/lib/auth'
 import { lessonAttempts, openLesson } from '@/lib/core/learning'
 import { mayReview } from '@/lib/core/people'
@@ -23,7 +24,7 @@ import { comments, enrollments, notes, reviews, users } from '@/lib/schema'
 
 export const metadata: Metadata = { title: 'Dars', robots: 'noindex' }
 
-export default async function LessonPage({ params }: PageProps<'/oqish/[slug]/[lesson]'>) {
+export default async function LessonPage({ params, searchParams }: PageProps<'/oqish/[slug]/[lesson]'>) {
   const { slug, lesson: raw } = await params
   const id = /^\d{1,9}$/.test(raw) ? Number(raw) : 0
   const [db, user] = [await getDb(), await currentUser()]
@@ -39,7 +40,8 @@ export default async function LessonPage({ params }: PageProps<'/oqish/[slug]/[l
   const at = flat.findIndex(l => l.id === id)
   const reachable = (l?: (typeof flat)[number]) => l && !locked.has(l.id) && (enrollment || isStaff || l.freePreview) ? l : null
   const [prev, next] = [reachable(flat[at - 1]), reachable(flat[at + 1])]
-  const isDone = done.has(id)
+  const isDone = done.has(id), fresh = Number((await searchParams).tugadi) || 0
+  const part = plan.find(m => m.lessons.some(l => l.id === id))
   const tries = enrollment ? await lessonAttempts(db, enrollment.id, id) : []
   const waiting = tries.some(t => t.pending)
   const left = lesson.maxAttempts ? lesson.maxAttempts - tries.length : Infinity
@@ -67,8 +69,14 @@ export default async function LessonPage({ params }: PageProps<'/oqish/[slug]/[l
           return <li key={l.id}>{ok ? <Link href={`/oqish/${slug}/${l.id}`} aria-current={l.id === id ? 'page' : undefined}>{row}</Link> : <span className="off">{row}{dates.has(l.id) && <span className="small nowrap">{day(dates.get(l.id)!)}</span>}</span>}</li>
         })}</ol></div>)}
       </nav>
-      <main className="lesson">
-        <h1>{lesson.title}</h1>
+      <main>
+        <header className="lhead"><div>
+          <p>{part?.title}, {at + 1}-dars</p>
+          <h1>{lesson.title}</h1>
+          <Strip lessons={flat.map(l => ({ on: done.has(l.id), now: l.id === id, fresh: l.id === fresh && done.has(l.id) }))} seed={course.title} palette={open.school.palette} />
+        </div></header>
+        <Cheer mark="tugadi" palette={open.school.palette} seed={course.title} />
+        <div className="lesson">
         {isStaff && <p className="note">Darsni oʻquvchi koʻzi bilan koʻryapsiz. <Link href={`/ustoz/kurslar/${course.id}/dars/${id}`}>Tahrirlash</Link></p>}
         {lesson.blocks.length > 0 && <LessonBody blocks={lesson.blocks} mark={course.watermark && enrollment && user ? showPhone(user.phone) : undefined} />}
         {lesson.questions.length > 0 && <section className="stack loose">
@@ -76,7 +84,7 @@ export default async function LessonPage({ params }: PageProps<'/oqish/[slug]/[l
             <p className="mute">{lesson.questions.length > 1 && `Oʻtish uchun ${lesson.passPercent}% kerak.`}{lesson.maxAttempts > 0 && ` Jami ${lesson.maxAttempts} ta urinish, ${Math.max(0, left)} tasi qoldi.`}{!homework && graded.length > 0 && ` Eng yaxshi natijangiz: ${Math.round(Math.max(...graded.map(t => t.score)))}%.`}</p></div>
           {comment && <div className="note"><strong>Ustoz izohi</strong><p style={{ whiteSpace: 'pre-line' }}>{comment}</p></div>}
           {!enrollment ? <p className="note">{isStaff ? homework ? 'Topshiriqni oʻquvchilar yuboradi.' : 'Testni oʻquvchilar yechadi.' : homework ? 'Topshiriqni yuborish uchun kursga yoziling.' : 'Testni yechish uchun kursga yoziling.'}</p>
-            : <LessonQuiz key={id} lessonId={id} questions={lesson.questions.map(publicQuestion)} passPercent={lesson.passPercent} canTry={!waiting && !isDone && left > 0}>
+            : <LessonQuiz key={id} palette={open.school.palette} seed={course.title} lessonId={id} questions={lesson.questions.map(publicQuestion)} passPercent={lesson.passPercent} canTry={!waiting && !isDone && left > 0}>
               {waiting ? <p className="note warn">Javobingizni ustoz tekshirmoqda. Natija shu yerda chiqadi.</p>
                 : isDone ? <p className="note ok">{homework ? 'Ishingiz qabul qilindi.' : 'Siz bu testdan oʻtgansiz.'}</p>
                   : <p className="note bad">Urinishlar tugagan. {rules.questions && ' Ustozga pastdagi savollar boʻlimida yozing.'}</p>}
@@ -88,7 +96,7 @@ export default async function LessonPage({ params }: PageProps<'/oqish/[slug]/[l
           {enrollment && !isDone && !lesson.questions.length ? <Form action={finishLesson.bind(null, id, afterThis)} submit={flat[at + 1] ? 'Tugatdim, keyingisi' : 'Kursni tugatish'} className="" />
             : next ? <Link className="btn" href={`/oqish/${slug}/${next.id}`}>Keyingi dars</Link>
               : !enrollment && !isStaff ? <Link className="btn" href={`/k/${slug}`}>Toʻliq kursni olish</Link>
-                : enrollment?.certificateCode ? <Link className="btn" href={`/sertifikat/${enrollment.certificateCode}`}>Sertifikatni ochish</Link> : <span />}
+                : enrollment?.certificateCode ? <Link className="btn" href={`/sertifikat/${enrollment.certificateCode}?yangi=1`}>Sertifikatni ochish</Link> : <span />}
         </div>
         {askReview && <ReviewForm courseId={course.id} />}
         {(rules.questions ? enrollment || isStaff || talk.length > 0 : isStaff) && <section className="stack" id="savollar"><h2>Savollar</h2>
@@ -101,6 +109,7 @@ export default async function LessonPage({ params }: PageProps<'/oqish/[slug]/[l
           {(enrollment || isStaff) && <Form key={`new${talk.length}`} action={addComment.bind(null, id, null)} submit="Savolni yuborish" button="btn line">
             <label className="field"><span>{isStaff ? 'Oʻquvchilarga yozish' : 'Tushunmagan joyingizni soʻrang'}</span><textarea className="in" name="text" required /></label></Form>}
         </section>}
+        </div>
       </main>
     </div>
   </>

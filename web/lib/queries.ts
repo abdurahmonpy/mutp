@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { cache } from 'react'
 import type { CourseCardData } from '@/components/card'
 import { STALLED_DAYS } from './core/people.ts'
@@ -13,8 +13,10 @@ const lessonCount = sql<number>`(select count(*) from ${lessons} join ${modules}
 /** Maktab qoidasi yozilmagan bo'lsa yoqiq hisoblanadi. */
 const ruleOn = (key: 'catalog' | 'reviews') => sql`coalesce((${schools.rules}->>${sql.raw(`'${key}'`)})::boolean, true)`
 const score = sql<number | null>`case when ${ruleOn('reviews')} then (select round(avg(${reviews.rating}), 1) from ${reviews} where ${reviews.courseId} = ${courses.id})::float8 end`
+/** Kitob ochilganda ko'rinadigan birinchi darslar. */
+const inside = sql<string[]>`array(select l.title from ${lessons} l join ${modules} m on m.id = l.module_id where m.course_id = ${courses.id} order by m.position, l.position limit 4)`
 const cardFields = {
-  score,
+  score, inside,
   id: courses.id, slug: courses.slug, title: courses.title, coverId: courses.coverId, category: courses.category, status: courses.status,
   school: schools.name, palette: schools.palette, price, tariffs: tariffCount, lessons: lessonCount,
 }
@@ -149,6 +151,27 @@ export const queue = cache(async (schoolId: number) => {
   ])
   return { receipts: a.n, works: b.n, questions: q.length }
 })
+
+/** Maktabda yaqinda nima bo'ldi: sotuv, yozilish, tugatish va sharhlar bitta ro'yxatda. */
+export async function recentActivity(schoolId: number, money: boolean, limit = 7) {
+  const db = await getDb(), mine = eq(courses.schoolId, schoolId)
+  const [sold, joined, done, said] = await Promise.all([
+    money ? db.select({ name: users.name, course: courses.title, at: orders.reviewedAt, amount: orders.amount }).from(orders).innerJoin(courses, eq(courses.id, orders.courseId)).innerJoin(users, eq(users.id, orders.studentId))
+      .where(and(mine, eq(orders.status, 'approved'), isNotNull(orders.reviewedAt))).orderBy(desc(orders.reviewedAt)).limit(limit) : [],
+    db.select({ id: enrollments.id, name: users.name, course: courses.title, at: enrollments.createdAt }).from(enrollments).innerJoin(courses, eq(courses.id, enrollments.courseId)).innerJoin(users, eq(users.id, enrollments.studentId))
+      .where(and(mine, money ? ne(enrollments.source, 'order') : undefined)).orderBy(desc(enrollments.createdAt)).limit(limit),
+    db.select({ id: enrollments.id, name: users.name, course: courses.title, at: enrollments.completedAt }).from(enrollments).innerJoin(courses, eq(courses.id, enrollments.courseId)).innerJoin(users, eq(users.id, enrollments.studentId))
+      .where(and(mine, isNotNull(enrollments.completedAt))).orderBy(desc(enrollments.completedAt)).limit(limit),
+    db.select({ id: enrollments.id, name: users.name, course: courses.title, at: reviews.createdAt, rating: reviews.rating }).from(reviews).innerJoin(enrollments, eq(enrollments.id, reviews.enrollmentId)).innerJoin(courses, eq(courses.id, reviews.courseId)).innerJoin(users, eq(users.id, enrollments.studentId))
+      .where(mine).orderBy(desc(reviews.createdAt)).limit(limit),
+  ])
+  return [
+    ...sold.map(x => ({ kind: 'sold' as const, name: x.name, course: x.course, at: x.at!, amount: x.amount, href: '/ustoz/sotuvlar' })),
+    ...joined.map(x => ({ kind: 'joined' as const, name: x.name, course: x.course, at: x.at, href: `/ustoz/oquvchilar/${x.id}` })),
+    ...done.map(x => ({ kind: 'done' as const, name: x.name, course: x.course, at: x.at!, href: `/ustoz/oquvchilar/${x.id}` })),
+    ...said.map(x => ({ kind: 'said' as const, name: x.name, course: x.course, at: x.at, rating: x.rating, href: `/ustoz/oquvchilar/${x.id}` })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit)
+}
 
 export const recentNotifications = async (userId: number, limit = 12) =>
   (await getDb()).select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.id)).limit(limit)

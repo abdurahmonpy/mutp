@@ -1,12 +1,14 @@
 'use client'
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { adrasSvg, palette as colorsOf, PALETTES, weave } from '@/lib/adras'
+import { useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { adrasUrl, palette as colorsOf, PALETTES } from '@/lib/adras'
+import { coverUrl } from '@/lib/cover'
 import { slugify } from '@/lib/format'
 import { grade, publicQuestion, type Question } from '@/lib/quiz'
 import { Quiz } from './quiz'
 import { Silk } from './silk'
 
-const html = (seed: string, palette: string, opts: Parameters<typeof weave>[2]) => ({ __html: adrasSvg(weave(seed, palette, opts), !!opts?.fringe) })
+// eslint-disable-next-line @next/next/no-img-element
+const Cloth = ({ seed, palette }: { seed: string; palette: string }) => <div className="cloth"><img src={adrasUrl(palette, seed)} alt="" /></div>
 const vars = (key: string) => { const p = colorsOf(key); return { '--main': p.main, '--deep': p.deep } as CSSProperties }
 const SAMPLE_NAME = 'Dilnoza English'
 
@@ -54,8 +56,6 @@ function Assembly({ name, seed, palette, host }: { name: string; seed: string; p
     run(); addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask)
     return () => { removeEventListener('scroll', ask); removeEventListener('resize', ask); cancelAnimationFrame(raf) }
   }, [])
-  const top = useMemo(() => html(seed, palette, { threads: 130, rows: 80, scale: 1.4 }), [seed, palette])
-  const covers = useMemo(() => [1, 2, 3].map(n => html(`${seed} ${n}`, palette, { threads: 90, rows: 68, scale: 1.2 })), [seed, palette])
   const layer = (n: number) => ({ '--n': n }) as CSSProperties
   return <section className="build" ref={box}><div><div className="page">
     <div className="say">
@@ -64,29 +64,13 @@ function Assembly({ name, seed, palette, host }: { name: string; seed: string; p
       <p className="mute">{host}/u/<b style={{ color: 'var(--main)' }}>{slugify(name) || 'maktab'}</b></p>
     </div>
     <div className="scene" aria-hidden><div className="sheets">
-      <div className="sh-top" style={layer(4)}><div className="cloth" dangerouslySetInnerHTML={top} /><p className="display">{name}</p></div>
-      <div className="sh-three" style={layer(3)}>{covers.map((c, i) => <div key={i}><div className="cloth" dangerouslySetInnerHTML={c} />{i + 1}-kurs</div>)}</div>
+      <div className="sh-top" style={layer(4)}><Cloth seed={seed} palette={palette} /><p className="display">{name}</p></div>
+      <div className="sh-three" style={layer(3)}>{['Ingliz tili noldan', 'IELTS Writing', 'Talaffuz'].map(t => <div key={t}><div className="cloth"><img src={coverUrl(palette, t)} alt="" /></div>{t}</div>)}</div>
       <div className="sh-text" style={layer(2)}><strong>Ustoz haqida</strong><span className="mute">Oʻn yildan beri dars beraman. Har darsdan keyin yozma ish, har ishga izoh.</span></div>
       <div className="sh-text" style={layer(1)}><strong>Oʻquvchilar fikri</strong><span className="mute">“Birinchi marta chalkashtirmasdan tushundim.”</span></div>
       <div className="sh-end" style={layer(0)}>Bugun boshlang<span>Yozilish</span></div>
     </div></div>
   </div></div></section>
-}
-
-/** Chek tasdiqlash namunasi: tugmasi ishlaydi. */
-export function MoneyDemo() {
-  const [paid, setPaid] = useState(false)
-  const cloth = useMemo(() => html('karta', 'anor', { threads: 150, rows: 95, scale: 1.4 }), [])
-  return <div className="desk3d" data-paid={paid || undefined}>
-    <div className="plastic" aria-hidden><div className="cloth" dangerouslySetInnerHTML={cloth} /><p className="amt">{paid ? '+450 000 soʻm' : 'Ustozning kartasi'}</p><p className="no">•••• •••• •••• 4417</p><p className="who">DILNOZA RAHIMOVA</p></div>
-    <div className="slip" role="group" aria-label="Namuna: ustoz kabinetidagi chek">
-      <div className="row between"><strong>Yangi chek</strong><span className={paid ? 'tag ok' : 'tag warn'}>{paid ? 'Tasdiqlandi' : 'Tekshirishni kutmoqda'}</span></div>
-      <div><p>Madina Karimova</p><p className="mute small">Grammatika asoslari, “Ustoz bilan” tarifi</p></div>
-      <span className="price big">450 000 soʻm</span>
-      {paid ? <div className="row between"><p aria-live="polite">Madinaga kurs ochildi</p><button type="button" className="link small" onClick={() => setPaid(false)}>Qaytadan koʻrish</button></div>
-        : <div><button type="button" className="btn" onClick={() => setPaid(true)}>Pul tushdi, tasdiqlash</button></div>}
-    </div>
-  </div>
 }
 
 const LESSONS = 8

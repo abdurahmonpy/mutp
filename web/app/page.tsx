@@ -1,9 +1,21 @@
 import Link from 'next/link'
 import { headers } from 'next/headers'
-import { LoomDemo, MoneyDemo, SampleQuiz, SchoolMaker } from '@/components/landing'
+import { Bento } from '@/components/bento'
+import { LoomDemo, SchoolMaker } from '@/components/landing'
 import { Silk } from '@/components/silk'
+import { Stage, type Thing } from '@/components/stage'
+import { Tour } from '@/components/tour'
 import { CourseCard, Footer, Header } from '@/components/ui'
 import { catalog } from '@/lib/queries'
+
+const THINGS: Thing[] = [
+  { shape: 'kitob', palette: 'nil', seed: 'Til', at: [.47, .02], slim: [.02, -.36], size: 1.25, turn: [.12, -.5, .1] },
+  { shape: 'qalam', palette: 'firuza', at: [.2, .42], slim: [-.62, -.08], turn: [0, .2, -.75] },
+  { shape: 'doppi', palette: 'tun', at: [.74, .4], slim: [.56, -.02], size: 1.1, turn: [.55, .4, -.12] },
+  { shape: 'anor', palette: 'anor', at: [.2, -.5], slim: [-.56, -.7], turn: [.25, 0, .16] },
+  { shape: 'piyola', palette: 'nil', at: [.72, -.5], slim: [.56, -.72], size: 1.1, turn: [.42, .3, .14] },
+  { shape: 'galtak', palette: 'anor', at: [.93, -.08], slim: [0, -.92], size: .9, turn: [.2, 0, -.3] },
+]
 
 export default async function Home() {
   const [courses, host] = [await catalog({ limit: 6 }), (await headers()).get('host') ?? '']
@@ -12,34 +24,22 @@ export default async function Home() {
     <main>
       <SchoolMaker host={host} />
 
-      <section className="page sec money">
-        <div className="stack">
-          <h2>Pul platformada ushlanib qolmaydi</h2>
-          <p className="lead mute">Oʻquvchi kurs narxini kartangizga oʻtkazadi va chekni yuklaydi. Siz pul tushganini koʻrib, bitta tugma bilan kursni ochasiz.</p>
-        </div>
-        <MoneyDemo />
+      <section className="sec twosides"><div className="page">
+        <h2>Siz tugmani bosasiz, oʻquvchida natija chiqadi</h2>
+        <Tour />
+      </div></section>
+
+      <section className="page sec all">
+        <div className="all-head"><h2>Alohida bot, jadval va Excel kerak emas</h2><p className="lead mute">Kurs sotish va oʻqitishga kerakli ishlar bitta kabinetga yigʻilgan. Bularning hammasi hozir ishlaydi.</p></div>
+        <Bento />
       </section>
 
-      <section className="page sec split">
-        <div>
-          <h2>Test oʻzi tekshiradi, insho sizga keladi</h2>
-          <p className="lead mute">Darsga video, matn, audio va fayl qoʻying. Sakkiz xil savol bor: oltitasini tizim tekshiradi, yozma javob va fayl topshiriqni siz baholaysiz.</p>
-          <p className="mute">Mana ikkitasi, oʻzingiz yechib koʻring.</p>
-        </div>
-        <div className="panel"><SampleQuiz /></div>
+      <section className="bazar sec">
+        <Stage things={THINGS} />
+        <div className="page"><h2>Nimani bilsangiz, shuni oʻrgating</h2><p className="lead">Til, matematika, tikuvchilik, oshpazlik. Video, matn va topshiriq bilan oʻtsa boʻladigan har qanday darsga joy bor.</p><Link href="/kurslar" className="btn">Kurslarni koʻrish</Link></div>
       </section>
 
-      <div className="sec"><LoomDemo /></div>
-
-      <section className="page sec split">
-        <h2>Kurs chiqqandan keyingi ishlar ham shu yerda</h2>
-        <dl className="does">
-          <div><dt>Kim toʻxtab qolganini koʻrasiz</dt><dd>Har darsni nechta oʻquvchi tugatgani va kim bir haftadan beri kirmagani kabinetda turadi. Ularga bir tugma bilan xabar yozasiz.</dd></div>
-          <div><dt>Qaysi kanal sotayotganini bilasiz</dt><dd>Telegram, Instagram va YouTube uchun alohida havola oling. Har biridan nechta odam kirib, nechtasi toʻlaganini solishtirasiz.</dd></div>
-          <div><dt>Guruh yigʻasiz</dt><dd>Hamma bir kunda boshlaydigan guruh oching, darslar jadval bilan ochilsin. Promokod va kirish muddatini ham oʻzingiz belgilaysiz.</dd></div>
-          <div><dt>Yordamchini qoʻshasiz</dt><dd>Kurator topshiriqlarni tekshiradi, menejer sotuvni yuritadi. Karta va sozlamalar faqat sizda qoladi.</dd></div>
-        </dl>
-      </section>
+      <LoomDemo />
 
       {courses.length > 0 && <section className="page sec stack loose">
         <div className="row between"><h2>Hozir sotuvdagi kurslar</h2><Link href="/kurslar" className="link">Hammasini koʻrish</Link></div>

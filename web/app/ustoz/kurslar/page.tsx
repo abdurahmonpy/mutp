@@ -4,7 +4,7 @@ import { createCourse } from '../actions'
 import { Blank, Head } from '@/components/desk-ui'
 import { Form } from '@/components/form'
 import { Modal } from '@/components/overlay'
-import { Cover } from '@/components/ui'
+import { Book } from '@/components/ui'
 import { requireDesk } from '@/lib/auth'
 import { param } from '@/lib/desk'
 import { som } from '@/lib/format'
@@ -24,8 +24,8 @@ export default async function Courses({ searchParams }: PageProps<'/ustoz/kursla
     <Head title="Kurslar">{all.length > 0 && create}</Head>
     {all.length ? <>
       <nav className="seg" aria-label="Holati" style={{ justifySelf: 'start' }}>{FILTERS.map(([v, l]) => <Link key={v} href={v ? `?holat=${v}` : '?'} aria-current={v === status ? 'true' : undefined}>{l}</Link>)}</nav>
-      <div className="cgrid">{list.map(c => <Link key={c.id} href={`/ustoz/kurslar/${c.id}`} className="ccard">
-        <div className="cloth"><Cover fileId={c.coverId} seed={c.title} palette={c.palette} /></div>
+      <div className="cgrid">{list.map(c => <Link key={c.id} href={`/ustoz/kurslar/${c.id}`} className="ccard opens" data-tilt>
+        <Book cover={c.coverId} title={c.title} palette={c.palette} inside={c.inside} />
         <div><div className="row between" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><h2>{c.title}</h2><span className={`tag ${c.status === 'published' ? 'ok' : ''}`}>{c.status === 'published' ? 'Sotuvda' : 'Qoralama'}</span></div>
           <p className="mute small">{c.price === null ? 'Narx belgilanmagan' : `${som(c.price)}${c.hasMore ? ' dan' : ''}`}</p>
           <dl><div><dt>Dars</dt><dd>{c.lessons}</dd></div><div><dt>Oʻquvchi</dt><dd>{c.students}</dd></div>{c.score !== null && <div><dt>Baho</dt><dd>{c.score}</dd></div>}</dl></div>

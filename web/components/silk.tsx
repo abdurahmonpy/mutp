@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef } from 'react'
-import { palette as colorsOf, weave } from '@/lib/adras'
+import { adrasUrl, palette as colorsOf, TALL } from '@/lib/adras'
+import { camera, clothTexture, hex, picture, program, unit, type V3 } from '@/lib/gl'
 
 /**
  * Adras matosi 3D da: maktab nomidan to'qilgan naqsh ipakdek to'lqinlanadi.
@@ -69,7 +70,7 @@ void main() {
   if (bare && uMode == 2) { float t3 = abs(fract(thread / uEvery) - .5) * 2.0, e3 = edge / uEvery; cover = mix(clamp((.24 - t3) / e3 + .5, 0.0, 1.0), .26, smoothstep(.7, 1.6, e3)) * .8; }
   else if (past > -.34 && uMode != 1) { if (past > 0.0) discard; float w = mix(1.4, .5, smoothstep(-.34, -.24, past)); cover = clamp((w - across) / edge + .5, 0.0, 1.0); }
   if (cover < .04) discard;
-  vec2 uv = vec2(vC.y, vC.x) * uRep;
+  vec2 uv = vec2((vC.y - uWide * .5) * uRep + .5, vC.x * uRep / ${TALL});
   float front = vC.x + (rnd(id + 7.0) - .5) * .5;
   vec3 c = front < uWipe ? texture(uB, uv).rgb : texture(uA, uv).rgb;
   if (bare) c = uWarp;
@@ -91,34 +92,11 @@ void main() {
   o = vec4(sqrt(lit), cover);
 }`
 
-type V3 = [number, number, number]
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
-/** Perspektiva × kamera, ustunlar bo'yicha. */
-function camera(eye: V3, look: V3, fov: number, aspect: number) {
-  const f = unit(sub(look, eye)), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), k = 1 / Math.tan(fov / 2), near = .1, far = 40
-  const view = [[r[0], u[0], -f[0], 0], [r[1], u[1], -f[1], 0], [r[2], u[2], -f[2], 0], [-dot(r, eye), -dot(u, eye), dot(f, eye), 1]]
-  const A = (far + near) / (near - far), B = 2 * far * near / (near - far)
-  return { m: new Float32Array(view.flatMap(([x, y, z, w]) => [x * k / aspect, y * k, z * A + w * B, -z])), r, u, f, k }
-}
-
 const SHAPES: Record<SilkMode, { len: number; wide: number; nu: number; nv: number; rep: number }> = {
-  bolt: { len: 17.5, wide: 2.5, nu: 460, nv: 44, rep: .30 },
-  field: { len: 13, wide: 13, nu: 200, nv: 150, rep: .15 },
-  loom: { len: 7, wide: 1.7, nu: 200, nv: 36, rep: .42 },
+  bolt: { len: 17.5, wide: 2.5, nu: 460, nv: 44, rep: .62 },
+  field: { len: 13, wide: 13, nu: 200, nv: 150, rep: .36 },
+  loom: { len: 7, wide: 1.7, nu: 200, nv: 36, rep: .95 },
 }
-
-function picture(seed: string, key: string) {
-  const w = weave(seed, key, { threads: 256, rows: 512, scale: 1.9 })
-  const c = document.createElement('canvas'); c.width = 512; c.height = 1024
-  const g = c.getContext('2d')!
-  g.scale(2, 2); g.fillStyle = w.ground; g.fillRect(0, 0, 256, 512); g.translate(.5, 0); g.lineWidth = 1.08
-  for (const p of w.paths) { g.strokeStyle = p.color; g.stroke(new Path2D(p.d)) }
-  return c
-}
-const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255) as V3
 
 export function Silk({ seed, palette, mode = 'field', woven = 1, className = '' }: { seed: string; palette: string; mode?: SilkMode; woven?: number; className?: string }) {
   const box = useRef<HTMLDivElement>(null)
@@ -139,10 +117,8 @@ export function Silk({ seed, palette, mode = 'field', woven = 1, className = '' 
     const canvas = document.createElement('canvas')
     const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' })
     if (!gl) { host.dataset.flat = ''; return }
-    const make = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); return s }
-    const prog = gl.createProgram()!
-    gl.attachShader(prog, make(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog)
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error('Mato chizilmadi:', gl.getProgramInfoLog(prog)); host.dataset.flat = ''; return }
+    const prog = program(gl, VERT, FRAG)
+    if (!prog) { host.dataset.flat = ''; return }
     gl.useProgram(prog)
     const at = Object.fromEntries(['uView', 'uT', 'uLen', 'uWide', 'uRoll', 'uMode', 'uTouch', 'uA', 'uB', 'uWipe', 'uEnd', 'uEye', 'uWarp', 'uRep', 'uEvery'].map(n => [n, gl.getUniformLocation(prog, n)]))
     const shape = SHAPES[mode], { nu, nv } = shape
@@ -156,13 +132,7 @@ export function Silk({ seed, palette, mode = 'field', woven = 1, className = '' 
     gl.uniform1i(at.uA, 0); gl.uniform1i(at.uB, 1); gl.uniform1i(at.uMode, ['bolt', 'field', 'loom'].indexOf(mode))
     gl.uniform1f(at.uLen, shape.len); gl.uniform1f(at.uWide, shape.wide); gl.uniform1f(at.uRep, shape.rep); gl.uniform1f(at.uRoll, .52)
 
-    const aniso = gl.getExtension('EXT_texture_filter_anisotropic')
-    const texture = () => {
-      const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t)
-      for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT], [gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
-      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8)
-      return t
-    }
+    const texture = () => clothTexture(gl)
     let [older, newer] = [texture(), texture()]
     const fill = (t: WebGLTexture, img: HTMLCanvasElement) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D) }
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -239,6 +209,6 @@ export function Silk({ seed, palette, mode = 'field', woven = 1, className = '' 
   }, [mode])
 
   return <div ref={box} className={`silk silk-${mode} ${className}`} aria-hidden>
-    <img src={`/adras/${palette}/${encodeURIComponent(seed || 'ustozxona')}`} alt="" />
+    <img src={adrasUrl(palette, seed)} alt="" />
   </div>
 }

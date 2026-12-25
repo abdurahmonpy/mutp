@@ -1,3 +1,4 @@
+import { Count } from '@/components/count'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Bars } from '@/components/charts'
@@ -20,10 +21,10 @@ export default async function CourseStats({ params, searchParams }: PageProps<'/
   return <>
     <Range sp={sp} value={days} />
     <div className="kpis">
-      {can(role, 'sales') && <div><span className="k">Tushum</span><span className="v">{sum.amount ? som(sum.amount) : '0 soʻm'}</span><span className="delta">{sum.sales} ta sotuv</span></div>}
-      <div><span className="k">Oʻquvchilar</span><span className="v">{sum.students}</span><span className="delta">{sum.joined} tasi shu davrda yozilgan</span></div>
-      <Link href={`/ustoz/oquvchilar?kurs=${course.id}&holat=stalled`}><span className="k">Toʻxtab qolgan</span><span className="v">{sum.stalled}</span><span className="delta">Bir haftadan beri kirmagan</span></Link>
-      <div><span className="k">Tugatganlar</span><span className="v">{sum.all ? Math.round((sum.done / sum.all) * 100) : 0}%</span><span className="delta">{sum.all} kishidan {sum.done} tasi</span></div>
+      {can(role, 'sales') && <div><span className="k">Tushum</span><Count>{String(sum.amount ? som(sum.amount) : '0 soʻm')}</Count><span className="delta">{sum.sales} ta sotuv</span></div>}
+      <div><span className="k">Oʻquvchilar</span><Count>{String(sum.students)}</Count><span className="delta">{sum.joined} tasi shu davrda yozilgan</span></div>
+      <Link href={`/ustoz/oquvchilar?kurs=${course.id}&holat=stalled`}><span className="k">Toʻxtab qolgan</span><Count>{String(sum.stalled)}</Count><span className="delta">Bir haftadan beri kirmagan</span></Link>
+      <div><span className="k">Tugatganlar</span><Count>{String(sum.all ? Math.round((sum.done / sum.all) * 100) : 0) + '%'}</Count><span className="delta">{sum.all} kishidan {sum.done} tasi</span></div>
     </div>
     <section className="card stack"><div className="stack tight"><h2>Darslar boʻyicha oʻtish</h2><p className="mute small">Yozilgan {steps.students} oʻquvchidan nechtasi har bir darsni tugatgan</p></div>
       {steps.students && steps.rows.length ? <ol className="hbars">{steps.rows.map((r, i) => {

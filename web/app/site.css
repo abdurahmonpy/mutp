@@ -8,6 +8,7 @@
 
 /* To'q muqova ustidagi menyu */
 .top.over { position: absolute; inset: 0 0 auto; background: none; color: var(--cream); z-index: 8; }
+.top.over .mark { --logo: var(--cream); --logo-in: var(--deep); }
 .top.over .menu-list { color: var(--ink); }
 .top.over .icon { color: inherit; } .top.over .icon:hover { background: rgb(255 255 255 / .12); }
 .top.over .btn { --face: var(--cream); --side: rgb(0 0 0 / .4); color: #2b0a18; }
@@ -61,17 +62,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .build { height: auto; padding: 80px 0; } .build > div { position: static; height: auto; } }
 
-/* Pul: karta va chek */
-.money { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 72px; align-items: center; }
-.money h2, .weaving h2, .sec > h2, .sec .split h2, .split > h2, .split > div > h2 { font-size: clamp(1.9rem, 3.7vw, 3rem); letter-spacing: -.045em; line-height: 1; }
-.desk3d { position: relative; perspective: 1400px; min-height: 430px; display: grid; place-items: center; }
-.plastic { position: absolute; width: min(74%, 360px); aspect-ratio: 1.586; right: 4%; top: 2%; border-radius: 20px; overflow: hidden; color: #fff; background: var(--deep);
-  transform: rotateY(-24deg) rotateX(16deg) rotateZ(7deg); box-shadow: 1px 1px 0 #0003, 2px 2px 0 #0003, 3px 3px 0 #0003, 4px 5px 0 #0002, -30px 60px 70px -30px rgb(60 10 40 / .55); transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
-.plastic .cloth { position: absolute; inset: 0; } .plastic .cloth::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, color-mix(in srgb, var(--deep), transparent 4%) 34%, color-mix(in srgb, var(--deep), transparent 78%)), linear-gradient(120deg, transparent 38%, rgb(255 255 255 / .28) 48%, transparent 58%); }
-.plastic p { position: absolute; left: 24px; } .plastic .no { bottom: 44px; font: 600 1.2rem/1 var(--display); letter-spacing: .05em; } .plastic .who { bottom: 20px; font-size: .84rem; opacity: .85; } .plastic .amt { top: 22px; font: 600 1.05rem/1 var(--display); }
-.slip { position: relative; z-index: 1; width: min(100%, 440px); margin: 150px auto 0 0; background: var(--paper); border-radius: 24px; padding: 24px; display: grid; gap: 16px; transform: rotateY(9deg) rotateX(5deg); transition: transform .8s cubic-bezier(.2, .8, .2, 1); box-shadow: 0 0 0 1px var(--line), 0 50px 80px -34px rgb(60 10 40 / .5); }
-.desk3d[data-paid] .plastic { transform: rotateY(-8deg) rotateX(6deg) rotateZ(-3deg) translate3d(-6%, -8%, 60px); } .desk3d[data-paid] .slip { transform: none; }
-@media (max-width: 860px) { .money { grid-template-columns: 1fr; } .plastic { right: 0; } }
+.weaving h2, .sec > h2, .split > h2, .split > div > h2, .all-head h2, .twosides h2 { font-size: clamp(2rem, 4.4vw, 3.6rem); letter-spacing: -.05em; line-height: .98; }
 
 /* Dastgoh: dars tugagan sari mato to'qiladi */
 .weaving { background: var(--deep); color: var(--cream); padding: clamp(56px, 8vw, 104px) 0; overflow: hidden; }
@@ -110,3 +101,62 @@
 .shine { position: relative; }
 .buy .shine { transform: perspective(900px) rotateX(calc(var(--rx, 0deg) * .6)) rotateY(calc(var(--ry, 0deg) * .6)); transition: transform .3s; }
 .outcomes li::before { border-color: var(--main); }
+
+/* 3D buyumlar sahnasi */
+.stage { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tagline { position: absolute; z-index: 2; translate: -50% -100%; padding: 6px 14px; border-radius: 999px; background: var(--cream); color: var(--ink); font-weight: 600; font-size: .9rem; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .18s; }
+.tagline[data-on='1'] { opacity: 1; }
+
+/* Nimani bilsangiz, shuni o'rgating */
+.bazar { position: relative; isolation: isolate; overflow: hidden; background: #f4ab1f; color: #2b1503; min-height: 660px; display: grid; align-items: center; }
+.bazar::before { content: ''; position: absolute; inset: 0; z-index: -2; background: radial-gradient(60% 90% at 70% 40%, #ffd062, transparent 75%); }
+.bazar > .stage { z-index: -1; }
+.bazar > .page { display: grid; gap: 22px; justify-items: start; pointer-events: none; } .bazar > .page > * { max-width: 440px; } .bazar .btn { pointer-events: auto; --face: #2b1503; --side: #0009; color: #fff4dc; }
+.bazar h2 { font-size: clamp(2.4rem, 5.2vw, 4.4rem); letter-spacing: -.055em; line-height: .94; }
+.bazar + .weaving { margin-top: 0; }
+@media (max-width: 860px) { .bazar { align-items: start; min-height: 860px; } .bazar > .page { padding-top: 56px; } }
+
+/* Yo'nalishlar: bir qator mato toplari */
+.shelf { display: grid; align-items: end; min-height: 460px; }
+.shelf > .page { position: relative; z-index: 1; pointer-events: none; } .shelf > .page > * { max-width: 49%; } .shelf form { pointer-events: auto; }
+@media (max-width: 860px) { .shelf > .page > * { max-width: none; } }
+.shelf > .stage { inset: 0 max(0px, calc(50% - 620px)) 0 auto; width: min(47%, 640px); }
+@media (max-width: 860px) { .shelf { padding-bottom: 196px; } .shelf > .stage { inset: auto 0 0; width: 100%; height: 250px; } .shelf form { display: grid; grid-template-columns: 1fr 1fr; } .shelf form > * { width: 100%; max-width: none; min-width: 0; } .shelf form > :first-child { grid-column: 1 / -1; } .shelf form > select:last-of-type { grid-column: 1 / -1; } }
+
+/* Kurs kitobi: qalinligi bor, ustiga borilsa muqovasi ochiladi */
+.course { perspective: 1500px; }
+.book { --turn: -20deg; position: relative; aspect-ratio: 4 / 3; transform-style: preserve-3d; transform: rotateX(calc(5deg + var(--rx, 0deg) * .6)) rotateY(calc(var(--turn) + var(--ry, 0deg) * .5)); transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.book::before { content: ''; position: absolute; inset: 0; transform: translateZ(-32px); border-radius: 6px var(--R, 14px) var(--R, 14px) 6px; background: color-mix(in oklab, var(--main), #000 35%); box-shadow: 0 34px 44px -18px color-mix(in oklab, var(--deep), transparent 30%); }
+.book::after { content: ''; position: absolute; top: max(2.5%, var(--R, 14px) * .8); bottom: max(2.5%, var(--R, 14px) * .8); right: 9px; width: 30px; transform-origin: 100% 50%; transform: translateZ(-1px) rotateY(-90deg); background: repeating-linear-gradient(90deg, #fbf6ea 0 2px, #d9cdb8 2px 3px); }
+.leaf { position: absolute; inset: 2.5% 9px 2.5% 0; transform: translateZ(-2px); border-radius: 0 var(--R, 14px) var(--R, 14px) 0; background: linear-gradient(90deg, #cfc2ab, #fbf6ea 14%); color: #2a1a24; padding: 7% 6% 7% 49%; display: grid; align-content: center; overflow: hidden; }
+.leaf ol { display: grid; gap: .5em; font-size: .84rem; line-height: 1.25; font-weight: 500; list-style: decimal; padding-left: 1.3em; } .leaf li::marker { color: var(--main); font-weight: 700; }
+.leaf li { overflow-wrap: anywhere; }
+.opens .book > .cloth { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 6px var(--R, 14px) var(--R, 14px) 6px; transform-origin: 0 50%; transform: none; transition: transform .7s cubic-bezier(.3, .75, .2, 1); box-shadow: none; }
+.opens .book > .cloth::before { content: ''; position: absolute; z-index: 1; inset: 0; border-radius: inherit; background: linear-gradient(90deg, rgb(0 0 0 / .34), rgb(255 255 255 / .22) 2.2%, rgb(0 0 0 / .26) 4%, transparent 7%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .opens:hover .book { --turn: 6deg; } .opens:hover .book:has(li) > .cloth { transform: rotateY(-78deg); } }
+.opens:focus-visible .book:has(li) > .cloth { transform: rotateY(-78deg); }
+.course > .stack { padding-top: 14px; }
+.courses { row-gap: 52px; }
+@media (min-width: 1000px) { .led > :first-child .book { aspect-ratio: 8.2 / 3; --turn: -13deg; } .led > :first-child .leaf { padding-left: 56%; } .led > :first-child .leaf ol { font-size: 1rem; } }
+
+/* Kurs sahifasidagi kitob panel ustidan chiqib turadi */
+.course-page > .buy { overflow: visible; }
+.buy > .opens { perspective: 1300px; margin: -34px 26px 8px; } .buy .book { aspect-ratio: 3 / 2; --turn: -24deg; } .buy .book > .cloth { aspect-ratio: auto; }
+@media (max-width: 960px) { .buy > .opens { margin: -46px 34px 8px; } }
+
+main { overflow-x: clip; }
+
+/* Aylantirganda bo'laklar turib keladi */
+@keyframes stand-up { from { opacity: 0; transform: perspective(1200px) translateY(70px) rotateX(-28deg); } 30% { opacity: 1; } }
+@keyframes title-in { from { opacity: 0; transform: perspective(900px) translateY(.5em) rotateX(-55deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .opening h1, .shelf h1 { animation: title-in .9s cubic-bezier(.2, .8, .2, 1) backwards; transform-origin: 0 100%; }
+  @supports (animation-timeline: view()) { .courses > *, .does > div, .sec > .panel, .faq > details, .sec > h2, .split > h2, .split > div > h2 { animation: stand-up linear backwards; animation-timeline: view(); animation-range: entry 0% entry 90%; transform-origin: 50% 100%; } }
+}
+
+/* Kurs sahifasi: natija, dastur, ustoz */
+.gains { background: #fdf0d2; border-radius: 28px; padding: clamp(22px, 3vw, 36px); } .gains ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px 28px; } .gains li { display: flex; gap: 12px; font-weight: 500; font-size: 1.05rem; } .gains li span { flex: none; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: var(--gold); color: #2b1503; }
+.plan > li { padding: 22px 24px; border-radius: 22px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), 0 18px 30px -26px rgb(60 20 50 / .5); } .plan ol li { align-items: center; justify-content: flex-start; gap: 12px; } .plan ol .grow { flex: 1; min-width: 0; }
+.tutor { display: flex; gap: 22px; align-items: flex-start; border-radius: 28px; padding: clamp(22px, 3vw, 36px); color: var(--cream); background: radial-gradient(80% 140% at 95% 100%, var(--main), var(--deep) 75%); } .tutor .prose { opacity: .86; } .tutor .row { margin-top: 10px; } @media (max-width: 560px) { .tutor { display: grid; } }
+.plan > li > .stack { align-content: start; }

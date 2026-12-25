@@ -1,25 +1,34 @@
 import Link from 'next/link'
-import { palette } from '@/lib/adras'
+import { adrasUrl, palette } from '@/lib/adras'
+import { coverUrl } from '@/lib/cover'
 import { som } from '@/lib/format'
 import { Icon } from './icons'
 
 /** Serverda ham, muharrirning jonli ko'rinishida ham ishlaydigan bo'laklar. */
-export function Cover({ fileId, seed, palette, alt = '' }: { fileId?: string | null; seed: string; palette: string; alt?: string }) {
+export function Cover({ fileId, seed, palette, alt = '', course = false, wide = false }: { fileId?: string | null; seed: string; palette: string; alt?: string; course?: boolean; wide?: boolean }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={fileId ? `/f/${fileId}` : `/adras/${palette}/${encodeURIComponent(seed || 'ustozxona')}`} alt={alt} loading={fileId ? 'lazy' : undefined} />
+  return <img src={fileId ? `/f/${fileId}` : course ? coverUrl(palette, seed, wide ? 'keng' : undefined) : adrasUrl(palette, seed)} alt={alt} loading={fileId ? 'lazy' : undefined} />
 }
 
 /** Sahifaning shu qismini maktab rangiga o'tkazadi. */
 export const tint = (key: string) => { const p = palette(key); return { '--main': p.main, '--deep': p.deep } as React.CSSProperties }
 
+/** Kurs kitobi. Tashqi elementda `opens` bo'lsa, ustiga borilganda ochilib, darslari ko'rinadi. */
+export const Book = ({ cover, title, palette, inside, wide }: { cover?: string | null; title: string; palette: string; inside?: string[]; wide?: boolean }) => (
+  <div className="book">
+    <div className="leaf" aria-hidden>{!!inside?.length && <ol>{inside.slice(0, 4).map((t, i) => <li key={i}>{t}</li>)}</ol>}</div>
+    <div className="cloth"><Cover course wide={wide} fileId={cover} seed={title} palette={palette} /></div>
+  </div>
+)
+
 export type CourseCardData = {
   slug: string; title: string; coverId: string | null; lessons: number; price: number | null; hasMore: boolean
-  school: string; palette: string; score?: number | null
+  school: string; palette: string; score?: number | null; inside?: string[]
 }
-export function CourseCard({ c, showSchool = true }: { c: CourseCardData; showSchool?: boolean }) {
+export function CourseCard({ c, showSchool = true, wide = false }: { c: CourseCardData; showSchool?: boolean; wide?: boolean }) {
   return (
-    <Link href={`/k/${c.slug}`} className="course" data-tilt style={tint(c.palette)}>
-      <div className="cloth"><Cover fileId={c.coverId} seed={c.title} palette={c.palette} /></div>
+    <Link href={`/k/${c.slug}`} className="course opens" data-tilt style={tint(c.palette)}>
+      <Book cover={c.coverId} title={c.title} palette={c.palette} inside={c.inside} wide={wide} />
       <div className="stack tight">
         <h3>{c.title}</h3>
         <p className="mute small">{showSchool && `${c.school} · `}{c.lessons} ta dars{!!c.score && <span className="score"><Icon name="star" size={14} /><span className="sr">Baho: </span>{c.score.toFixed(1)}</span>}</p>

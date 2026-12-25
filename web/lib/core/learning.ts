@@ -67,22 +67,24 @@ async function requireOpen(db: Tx, user: User, lessonId: number) {
   return { ...open, enrollment: open.enrollment }
 }
 
+/** Kurs shu darsda tugasa, yangi sertifikat raqamini qaytaradi. */
 async function markDone(db: Tx, enrollmentId: number, courseId: number, lessonId: number) {
   await db.insert(progress).values({ enrollmentId, lessonId }).onConflictDoNothing()
   const [{ total }] = await db.select({ total: count() }).from(lessons)
     .innerJoin(modules, eq(modules.id, lessons.moduleId)).where(eq(modules.courseId, courseId))
   const [{ done }] = await db.select({ done: count() }).from(progress).where(eq(progress.enrollmentId, enrollmentId))
-  if (done < total) return
+  if (done < total) return null
   const [e] = await db.select().from(enrollments).where(eq(enrollments.id, enrollmentId))
-  if (!e.completedAt) await db.update(enrollments).set({
-    completedAt: new Date(), certificateCode: crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase(),
-  }).where(eq(enrollments.id, enrollmentId))
+  if (e.completedAt) return null
+  const certificateCode = crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()
+  await db.update(enrollments).set({ completedAt: new Date(), certificateCode }).where(eq(enrollments.id, enrollmentId))
+  return certificateCode
 }
 
 export async function completeLesson(db: Db, user: User, lessonId: number) {
   const { lesson, course, enrollment } = await requireOpen(db, user, lessonId)
   if (lesson.questions.length) throw new UserError('Bu dars testdan oʻtilganda tugaydi.')
-  await markDone(db, enrollment.id, course.id, lessonId)
+  return markDone(db, enrollment.id, course.id, lessonId)
 }
 
 export async function submitQuiz(db: Db, user: User, lessonId: number, answers: Answers) {

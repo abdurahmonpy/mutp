@@ -5,6 +5,7 @@ import './globals.css'
 import './site.css'
 import './school.css'
 import './cabinet.css'
+import './home.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3000'),

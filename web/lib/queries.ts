@@ -15,8 +15,10 @@ const ruleOn = (key: 'catalog' | 'reviews') => sql`coalesce((${schools.rules}->>
 const score = sql<number | null>`case when ${ruleOn('reviews')} then (select round(avg(${reviews.rating}), 1) from ${reviews} where ${reviews.courseId} = ${courses.id})::float8 end`
 /** Kitob ochilganda ko'rinadigan birinchi darslar. */
 const inside = sql<string[]>`array(select l.title from ${lessons} l join ${modules} m on m.id = l.module_id where m.course_id = ${courses.id} order by m.position, l.position limit 4)`
+/** Eng arzon bo'lib to'lash: birinchi qismi va qismlar soni. */
+const split = sql<{ price: number; parts: number } | null>`(select json_build_object('price', t.price, 'parts', t.parts) from ${tariffs} t where t.course_id = ${courses.id} and t.parts > 1 order by t.price / t.parts limit 1)`
 const cardFields = {
-  score, inside,
+  score, inside, summary: courses.summary, level: courses.level, students: sql<number>`(select count(*) from ${enrollments} where ${enrollments.courseId} = ${courses.id})::int`, split,
   id: courses.id, slug: courses.slug, title: courses.title, coverId: courses.coverId, category: courses.category, status: courses.status,
   school: schools.name, palette: schools.palette, price, tariffs: tariffCount, lessons: lessonCount,
 }
@@ -42,11 +44,21 @@ export async function categories() {
 }
 export async function schoolCourses(schoolId: number, all = false) {
   const rows = await (await getDb()).select({
-    ...cardFields, students: studentsIn, summary: courses.summary,
+    ...cardFields,
   }).from(courses).innerJoin(schools, eq(schools.id, courses.schoolId))
     .where(and(eq(courses.schoolId, schoolId), all ? undefined : and(eq(courses.status, 'published'), eq(courses.unlisted, false))))
     .orderBy(desc(courses.id))
   return rows.map(card)
+}
+/** Ustoz ro'yxati uchun: kurs bo'yicha tekshirilmagan ishlar, o'rtacha o'tilgan qism va shu oygi tushum. */
+export async function courseHealth(schoolId: number) {
+  const rows = await (await getDb()).select({
+    id: courses.id,
+    waiting: sql<number>`(select count(*) from ${works} join ${enrollments} on ${enrollments.id} = ${works.enrollmentId} where ${enrollments.courseId} = ${courses.id} and ${works.status} = 'sent')::int`,
+    done: sql<number>`(select count(*) from ${progress} join ${enrollments} on ${enrollments.id} = ${progress.enrollmentId} where ${enrollments.courseId} = ${courses.id})::int`,
+    income: sql<number>`(select coalesce(sum(${orders.amount}), 0) from ${orders} where ${orders.courseId} = ${courses.id} and ${orders.status} = 'approved' and ${orders.reviewedAt} > now() - interval '30 days')::float8`,
+  }).from(courses).innerJoin(schools, eq(schools.id, courses.schoolId)).where(eq(courses.schoolId, schoolId))
+  return new Map(rows.map(r => [r.id, r]))
 }
 export const courseBySlug = cache(async (slug: string) => {
   const [row] = await (await getDb()).select({ course: courses, school: schools, owner: users.name }).from(courses)

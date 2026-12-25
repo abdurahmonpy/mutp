@@ -4,6 +4,7 @@ import { saveGoal } from './actions'
 import { Form } from '@/components/form'
 import { Icon } from '@/components/icons'
 import { CourseRow, Cover, tint } from '@/components/ui'
+import { LiveJoin } from '@/components/live'
 import { TaskRow } from '@/components/task-row'
 import { Weave, YearCloth } from '@/components/weave'
 import { adrasUrl } from '@/lib/adras'
@@ -15,14 +16,17 @@ export const metadata: Metadata = { title: { absolute: 'Kabinetim | Ustozxona' }
 const DAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya']
 
 export default async function Cabinet() {
-  const { user, courses, results, tasks, events, activity, today, week, streak, current: c } = await myOverview()
+  const { user, courses, results, tasks, events, lives, activity, today, week, streak, current: c } = await myOverview()
   const first = user.name.split(' ')[0], color = myPalette(user.id)
   const did = week.filter(d => d.on).length, left = user.weeklyGoal - did
   const open = tasks.filter(t => t.state === 'todo' || t.state === 'retry'), others = courses.filter(x => x !== c)
   const fresh = courses.length ? [] : await catalog({ limit: 3 })
   const scores = tasks.flatMap(t => t.score === null ? [] : [t.score])
+  const live = lives.find(l => l.state === 'open' || (l.state === 'soon' && l.startsAt.getTime() - Date.now() < 36 * 3600_000))
   return <>
     <h1>Salom, {first}</h1>
+    {live && <section className="live-next slim" style={tint(live.palette)}><div className="live-date"><b>{time(live.startsAt)}</b><span>{day(live.startsAt)}</span></div><div className="grow stack tight"><p>Jonli dars, {live.course}</p><h2><Link href="/kabinet/jonli">{live.title}</Link></h2></div>
+      <LiveJoin id={live.id} at={live.startsAt.toISOString()} minutes={live.minutes} now={new Date().toISOString()} big /></section>}
     {c ? <section className="resume-big" style={tint(c.school.palette)}><div className="cloth"><Cover course wide fileId={c.course.coverId} seed={c.course.title} palette={c.school.palette} /></div>
       <div className="say"><p>{c.course.title}</p><h2>{c.next?.title ?? 'Darslar hali qoʻshilmagan'}</h2>
         {c.next?.at && <p className="next">Bu dars {day(c.next.at)} kuni ochiladi.</p>}

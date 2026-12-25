@@ -7,7 +7,7 @@ import { slugify } from '@/lib/format'
 import { defOf, FONTS, fresh, KINDS, newId, preset, PRESETS, SHAPES, TONES, type Item, type Kind, type Page, type Section, type Site } from '@/lib/site'
 import { FileDrop } from './form'
 import { Icon, type IconName } from './icons'
-import { Menu, toast } from './overlay'
+import { confirmBox, Menu, toast } from './overlay'
 import { SchoolView, type SchoolCourse, type SchoolInfo, type SchoolReview } from './school-view'
 import { useUnsaved } from './teacher'
 
@@ -168,7 +168,7 @@ function Pages({ pages, at, go, set }: { pages: Page[]; at: number; go: (i: numb
       {pages.length < 8 && <button type="button" onClick={() => { const n = pages.length + 1; set([...pages, { slug: `sahifa-${n}`, title: `${n}-sahifa`, sections: [fresh('hero', { title: `${n}-sahifa`, media: 'plain', button: '' }), fresh('text')] }]); go(pages.length) }} aria-label="Sahifa qoʻshish" title="Sahifa qoʻshish"><Icon name="plus" size={16} /></button>}</div>
     <label className="field"><span className="small">Sahifa nomi (menyuda koʻrinadi)</span>
       <input className="in" value={page.title} maxLength={40} onChange={e => set(pages.map((p, i) => i === at ? { ...p, title: e.target.value, slug: i ? slugify(e.target.value) || p.slug : '' } : p), `page${at}`)} /></label>
-    {at > 0 && <p className="row between small"><span className="mute">Manzili: /{page.slug}</span><button type="button" className="link bad" onClick={() => { if (confirm(`“${page.title}” sahifasi oʻchirilsinmi?`)) { set(pages.filter(p => p !== page)); go(0) } }}>Oʻchirish</button></p>}
+    {at > 0 && <p className="row between small"><span className="mute">Manzili: /{page.slug}</span><button type="button" className="link bad" onClick={async () => { if (await confirmBox(`“${page.title}” sahifasi oʻchirilsinmi?`, 'Oʻchirish')) { set(pages.filter(p => p !== page)); go(0) } }}>Oʻchirish</button></p>}
   </div>
 }
 

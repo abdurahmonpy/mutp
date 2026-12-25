@@ -15,7 +15,7 @@ const inScope = ({ schoolId, courseId }: Scope) => and(eq(courses.schoolId, scho
 export async function revenueByDay(db: Db, scope: Scope, days: number) {
   const from = since(days)
   const day = sql<string>`to_char(${orders.reviewedAt} at time zone 'Asia/Tashkent', 'YYYY-MM-DD')`
-  const rows = await db.select({ day, amount: sum, sales: count() }).from(orders).innerJoin(courses, eq(courses.id, orders.courseId))
+  const rows = await db.select({ day, amount: sum, sales: sql<number>`(count(*) filter (where ${orders.part} = 1))::int` }).from(orders).innerJoin(courses, eq(courses.id, orders.courseId))
     .where(and(inScope(scope), paid, gte(orders.reviewedAt, from))).groupBy(day)
   const map = new Map(rows.map(r => [r.day, r]))
   return Array.from({ length: days }, (_, i) => {
@@ -32,7 +32,9 @@ export async function totals(db: Db, scope: Scope, days: number) {
     db.select({
       amount: sql<number>`coalesce(sum(${orders.amount}) filter (where ${orders.reviewedAt} ${now}), 0)::float8`,
       amountPrev: sql<number>`coalesce(sum(${orders.amount}) filter (where ${orders.reviewedAt} ${prev}), 0)::float8`,
-      sales: sql<number>`(count(*) filter (where ${orders.reviewedAt} ${now}))::int`, salesPrev: sql<number>`(count(*) filter (where ${orders.reviewedAt} ${prev}))::int`,
+      // Bo'lib to'lashning keyingi qismlari yangi sotuv emas
+      sales: sql<number>`(count(*) filter (where ${orders.reviewedAt} ${now} and ${orders.part} = 1))::int`, salesPrev: sql<number>`(count(*) filter (where ${orders.reviewedAt} ${prev} and ${orders.part} = 1))::int`,
+      payments: sql<number>`(count(*) filter (where ${orders.reviewedAt} ${now}))::int`,
     }).from(orders).innerJoin(courses, eq(courses.id, orders.courseId)).where(and(inScope(scope), paid, gte(orders.reviewedAt, before))),
     db.select({
       joined: sql<number>`(count(*) filter (where ${enrollments.createdAt} ${now}))::int`, joinedPrev: sql<number>`(count(*) filter (where ${enrollments.createdAt} ${prev} and ${enrollments.createdAt} >= ${before.toISOString()}::timestamptz))::int`,
@@ -50,7 +52,7 @@ export async function funnel(db: Db, scope: Scope, days: number) {
   const [seen, bought] = await Promise.all([
     db.select({ source: views.source, n: sql<number>`sum(${views.n})::int` }).from(views).innerJoin(courses, eq(courses.id, views.courseId))
       .where(and(inScope(scope), gte(views.day, isoDay(from)))).groupBy(views.source),
-    db.select({ source: orders.source, sent: count(), paid: sql<number>`(count(*) filter (where ${paid}))::int`, amount: sql<number>`coalesce(sum(${orders.amount}) filter (where ${paid}), 0)::float8` })
+    db.select({ source: orders.source, sent: sql<number>`(count(*) filter (where ${orders.part} = 1))::int`, paid: sql<number>`(count(*) filter (where ${paid} and ${orders.part} = 1))::int`, amount: sql<number>`coalesce(sum(${orders.amount}) filter (where ${paid}), 0)::float8` })
       .from(orders).innerJoin(courses, eq(courses.id, orders.courseId)).where(and(inScope(scope), gte(orders.createdAt, from))).groupBy(orders.source),
   ])
   const sources = [...new Set([...seen.map(s => s.source), ...bought.map(b => b.source)])].map(source => {
@@ -76,7 +78,7 @@ export async function lessonFunnel(db: Db, courseId: number) {
 }
 
 export async function topCourses(db: Db, schoolId: number, days: number) {
-  return db.select({ id: courses.id, title: courses.title, amount: sum, sales: count() }).from(orders).innerJoin(courses, eq(courses.id, orders.courseId))
+  return db.select({ id: courses.id, title: courses.title, amount: sum, sales: sql<number>`(count(*) filter (where ${orders.part} = 1))::int` }).from(orders).innerJoin(courses, eq(courses.id, orders.courseId))
     .where(and(eq(courses.schoolId, schoolId), paid, gte(orders.reviewedAt, since(days)))).groupBy(courses.id).orderBy(sql`sum(${orders.amount}) desc`).limit(6)
 }
 

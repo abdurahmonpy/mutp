@@ -3,7 +3,7 @@ import type { Db } from '../db.ts'
 import { staffFor, type Perm } from '../roles.ts'
 import { members, notifications, schools, users } from '../schema.ts'
 
-export type Tx = Pick<Db, 'select' | 'selectDistinct' | 'insert' | 'update' | 'delete' | 'execute'>
+export type Tx = Pick<Db, 'select' | 'selectDistinct' | 'selectDistinctOn' | 'insert' | 'update' | 'delete' | 'execute'>
 
 export const notify = (db: Tx, userId: number, title: string, body: string, href: string) =>
   db.insert(notifications).values({ userId, title, body: body.slice(0, 300), href })

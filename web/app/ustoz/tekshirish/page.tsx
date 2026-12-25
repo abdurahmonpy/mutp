@@ -37,9 +37,9 @@ async function Receipts({ schoolId }: { schoolId: number }) {
   return <><p className="note warn">Tasdiqlashdan oldin pul kartangizga tushganini bank ilovangizda koʻring. Chek rasmi dalil emas.</p>
     <ul className="card flush">{rows.map(({ order: o, title, student, phone, mime, promo }) => <li key={o.id} className="receipt">
       <a className="thumb" href={`/f/${o.receiptId}`} target="_blank" rel="noopener" aria-label={`${student} yuborgan chekni ochish`}>{mime?.startsWith('image/') ? <img src={`/f/${o.receiptId}`} alt="" /> : 'PDF'}</a>
-      <div className="stack tight"><p className="row" style={{ gap: '2px 14px' }}><span className="price">{som(o.amount)}</span><strong>{student}</strong>{promo && <span className="tag">{promo}: −{som(o.discount)}</span>}</p>
+      <div className="stack tight"><p className="row" style={{ gap: '2px 14px' }}><span className="price">{som(o.amount)}</span><strong>{student}</strong>{o.parts > 1 && <span className="tag brand">{o.part}/{o.parts}-qism</span>}{promo && <span className="tag">{promo}: −{som(o.discount)}</span>}</p>
         <p className="small mute">{title}, “{o.tariffName}”. {day(o.createdAt)}, {time(o.createdAt)}. <a href={`tel:+${phone}`}>{showPhone(phone)}</a></p></div>
-      <div className="row"><Form action={approveOrder.bind(null, o.id)} submit="Tasdiqlash" button="btn sm" confirm={`${som(o.amount)} kartangizga tushganini koʻrdingizmi? Tasdiqlasangiz, kurs darhol ochiladi.`} />
+      <div className="row"><Form action={approveOrder.bind(null, o.id)} submit="Tasdiqlash" button="btn sm" confirm={`${som(o.amount)} kartangizga tushganini koʻrdingizmi? Tasdiqlasangiz, ${o.part > 1 ? 'kirish muddati uzayadi' : 'kurs darhol ochiladi'}.`} />
         <Modal label="Rad etish" className="btn line sm" title="Chekni rad etish" hint={`${student}, ${som(o.amount)}`}><Form action={rejectOrder.bind(null, o.id)} submit="Chekni rad etish">
           <label className="field"><span>Sababi</span><textarea className="in" name="reason" required maxLength={200} placeholder="Masalan: summa 50 000 soʻmga kam" /><small className="small">Oʻquvchi shu matnni koʻradi va chekni qayta yubora oladi</small></label></Form></Modal></div>
     </li>)}</ul></>

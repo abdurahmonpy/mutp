@@ -25,7 +25,7 @@ export function Bars({ data, title, money = false }: { data: Bar[]; title: strin
       onBlur={() => setAt(null)} onPointerLeave={() => setAt(null)}>
       {ticks.map(t => <span key={t} className="tick" style={{ bottom: `${(t / top) * 100}%` }}><i>{short(t)}</i></span>)}
       <div className="bars">{data.map((d, i) => <div key={i} className={i === at ? 'on' : ''} onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)}>
-        <b style={{ height: `${(d.value / top) * 100}%` }}>{i === best && at === null && <em>{short(d.value)}</em>}</b></div>)}</div>
+        <b style={{ height: `${(d.value / top) * 100}%` }} />{i === best && at === null && <em style={{ bottom: `calc(${(d.value / top) * 100}% + 4px)` }}>{short(d.value)}</em>}</div>)}</div>
       {at !== null && <div className="tip" role="status" style={{ left: `clamp(80px, ${((at + 0.5) / data.length) * 100}%, 100% - 80px)`, bottom: `calc(${(data[at].value / top) * 100}% + 10px)` }}>
         <strong>{show(data[at].value, money)}</strong><span>{data[at].label}{data[at].note && `, ${data[at].note}`}</span></div>}
     </div>

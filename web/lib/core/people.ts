@@ -2,7 +2,7 @@ import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Db } from '../db.ts'
 import { UserError } from '../errors.ts'
 import { parsePhone } from '../format.ts'
-import { broadcasts, courses, enrollments, groups, invites, lessons, members, modules, notifications, progress, reviews, schools, users, type Enrollment, type User } from '../schema.ts'
+import { broadcasts, courses, enrollments, groups, invites, leads, lessons, members, modules, notifications, progress, reviews, schools, users, type Enrollment, type User } from '../schema.ts'
 import { rulesOf } from '../site.ts'
 import { notify, notifyStaff, type Tx } from './notify.ts'
 
@@ -11,16 +11,19 @@ export const isActive = (e: Pick<Enrollment, 'expiresAt'>) => !e.expiresAt || e.
 /** Shuncha kun dars ochmagan o'quvchi to'xtab qolgan hisoblanadi. */
 export const STALLED_DAYS = 7
 
-/** Yozadi yoki muddati tugagan kirishni qayta ochadi. O'quvchi qabul ochiq guruhga tushadi. */
-export async function enroll(db: Tx, courseId: number, studentId: number, opts: { source: Enrollment['source']; accessDays?: number | null }) {
+/** Yozadi yoki muddati tugagan kirishni qayta ochadi. `extend`: kunlar ochiq turgan muddat ustiga qo'shiladi. O'quvchi qabul ochiq guruhga tushadi. */
+export async function enroll(db: Tx, courseId: number, studentId: number, opts: { source: Enrollment['source']; accessDays?: number | null; extend?: boolean }) {
   const [had] = await db.select({ id: enrollments.id }).from(enrollments).where(and(eq(enrollments.courseId, courseId), eq(enrollments.studentId, studentId)))
   const [group] = await db.select({ id: groups.id }).from(groups).where(and(eq(groups.courseId, courseId), eq(groups.open, true))).orderBy(desc(groups.id)).limit(1)
   const expiresAt = opts.accessDays ? new Date(Date.now() + opts.accessDays * DAY) : null
   await db.insert(enrollments).values({ courseId, studentId, groupId: group?.id, source: opts.source, expiresAt })
     .onConflictDoUpdate({ target: [enrollments.courseId, enrollments.studentId], set: {
       // Ochiq kirish hech qachon qisqarmaydi
-      expiresAt: sql`case when ${enrollments.expiresAt} is null or excluded.expires_at is null then null else greatest(${enrollments.expiresAt}, excluded.expires_at) end`,
+      expiresAt: opts.extend && opts.accessDays ? sql`case when ${enrollments.expiresAt} is null then null else greatest(${enrollments.expiresAt}, now()) + make_interval(days => ${opts.accessDays}) end`
+        : sql`case when ${enrollments.expiresAt} is null or excluded.expires_at is null then null else greatest(${enrollments.expiresAt}, excluded.expires_at) end`,
     } })
+  // Arizasi bo'lsa, qaysi yo'l bilan yozilganidan qat'i nazar yopiladi
+  await db.update(leads).set({ stage: 'won', callAt: null }).where(and(eq(leads.courseId, courseId), or(eq(leads.userId, studentId), sql`${leads.phone} = (select phone from ${users} where id = ${studentId})`)))
   if (had) return
   const [row] = await db.select({ school: schools, slug: courses.slug }).from(courses).innerJoin(schools, eq(schools.id, courses.schoolId)).where(eq(courses.id, courseId))
   const { welcome } = rulesOf(row.school)

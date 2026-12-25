@@ -22,7 +22,7 @@ export default async function Stats({ searchParams }: PageProps<'/ustoz/statisti
     <div className="kpis">
       <div><span className="k">Tushum</span><Count>{String(sum.amount ? som(sum.amount) : '0 soʻm')}</Count><Delta now={sum.amount} before={sum.amountPrev} days={days} /></div>
       <div><span className="k">Sotuvlar</span><Count>{String(sum.sales)}</Count><Delta now={sum.sales} before={sum.salesPrev} days={days} /></div>
-      <div><span className="k">Oʻrtacha toʻlov</span><Count>{String(sum.sales ? som(Math.round(sum.amount / sum.sales / 1000) * 1000) : '—')}</Count></div>
+      <div><span className="k">Oʻrtacha toʻlov</span><Count>{String(sum.payments ? som(Math.round(sum.amount / sum.payments / 1000) * 1000) : '—')}</Count></div>
       <div><span className="k">Faol oʻquvchilar</span><Count>{String(sum.active)}</Count><span className="delta">Jami {sum.students} kishidan</span></div>
       <Link href="/ustoz/oquvchilar?holat=stalled"><span className="k">Toʻxtab qolgan</span><Count>{String(sum.stalled)}</Count><span className="delta">Bir haftadan beri kirmagan</span></Link>
     </div>

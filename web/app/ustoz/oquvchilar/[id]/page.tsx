@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { desc, eq } from 'drizzle-orm'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { writeToStudent } from '@/app/suhbat'
 import { closeAccess, extendAccess, saveStudent } from '../../actions'
 import { Avatar, Head, Meter } from '@/components/desk-ui'
 import { Form } from '@/components/form'
@@ -33,6 +34,7 @@ export default async function Student({ params }: PageProps<'/ustoz/oquvchilar/[
   return <>
     <Head back={{ href: '/ustoz/oquvchilar', label: 'Oʻquvchilar' }} title={<span className="person" style={{ gap: 16 }}><Avatar name={s.name} big /><span>{s.name}</span></span>}>
       <a className="btn line sm" href={`tel:+${s.phone}`}><Icon name="phone" size={18} />{showPhone(s.phone)}</a>
+      <Form action={writeToStudent.bind(null, s.userId)} submit="Yozish" button="btn line sm" className="" />
       <Modal label={open ? 'Muddatni uzaytirish' : 'Kirishni ochish'} icon="clock" className="btn sm" title={open ? 'Muddatni uzaytirish' : 'Kirishni ochish'} hint={e.expiresAt ? `Hozirgi muddat: ${dayYear(e.expiresAt)}` : 'Hozir muddatsiz'}>
         <Form action={extendAccess.bind(null, id)} submit="Saqlash"><label className="field"><span>Necha kunga</span><input className="in num" name="days" inputMode="numeric" placeholder="Boʻsh qolsa, muddatsiz" autoFocus /></label></Form></Modal>
     </Head>
@@ -40,7 +42,7 @@ export default async function Student({ params }: PageProps<'/ustoz/oquvchilar/[
       <div><span className="k">{s.title}</span><span className="v">{s.percent}%</span><Meter value={s.percent} /></div>
       <div><span className="k">Holati</span><span><span className={`tag ${STATES[s.state][0]}`}>{STATES[s.state][1]}</span></span><span className="delta">{s.lastSeenAt ? `Oxirgi marta ${day(s.lastSeenAt)} kirgan` : 'Hali dars ochmagan'}</span></div>
       <div><span className="k">Yozilgan</span><span className="v" style={{ fontSize: '1.2rem' }}>{dayYear(s.createdAt)}</span><span className="delta">{FROM[e.source]}</span></div>
-      <div><span className="k">Kirish muddati</span><span className="v" style={{ fontSize: '1.2rem' }}>{s.expiresAt ? dayYear(s.expiresAt) : 'Muddatsiz'}</span>{open && <Form action={closeAccess.bind(null, id)} submit="Kirishni yopish" button="link small bad" className="" confirm={`${s.name} darslarni ocha olmay qoladi. Natijalari saqlanadi. Yopilsinmi?`} />}</div>
+      <div><span className="k">Kirish muddati</span><span className="v" style={{ fontSize: '1.2rem' }}>{s.expiresAt ? dayYear(s.expiresAt) : 'Muddatsiz'}</span>{open && <Form action={closeAccess.bind(null, id)} submit="Kirishni yopish" button="link small bad" className="" confirm={`${s.name} uchun kurs yopilsinmi? Darslarni ocha olmay qoladi, natijalari saqlanadi.`} />}</div>
     </div>
     <div className="cols">
       <section className="card flush"><header><h2>Darslar</h2><span className="mute small">{s.done} / {s.lessons}</span></header>
@@ -53,7 +55,7 @@ export default async function Student({ params }: PageProps<'/ustoz/oquvchilar/[
         <Form action={saveStudent.bind(null, id)} submit="Saqlash" button="btn line sm" className="card stack"><h2>Jamoa uchun</h2>
           {groups.length > 0 ? <label className="field"><span>Guruh</span><select className="in" name="group" defaultValue={e.groupId ?? ''}><option value="">Guruhsiz</option>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label> : null}
           <label className="field"><span>Eslatma</span><textarea className="in" name="note" defaultValue={e.note} maxLength={2000} placeholder="Oʻquvchi buni koʻrmaydi" /></label></Form>
-        {orders.length > 0 && <section className="card stack"><h2>Toʻlovlari</h2><ul className="todo">{orders.map(({ order: o }) => <li key={o.id}><div className="grow"><strong className="num">{som(o.amount)}</strong><p className="mute small">{dayYear(o.createdAt)}, “{o.tariffName}”</p></div><a href={`/f/${o.receiptId}`} target="_blank" rel="noopener" className="link small">Chek</a></li>)}</ul></section>}
+        {orders.length > 0 && <section className="card stack"><h2>Toʻlovlari</h2><ul className="todo">{orders.map(({ order: o }) => <li key={o.id}><div className="grow"><strong className="num">{som(o.amount)}</strong><p className="mute small">{dayYear(o.createdAt)}, “{o.tariffName}”{o.parts > 1 && `, ${o.part}/${o.parts}-qism`}</p></div>{o.receiptId ? <a href={`/f/${o.receiptId}`} target="_blank" rel="noopener" className="link small">Chek</a> : <span className="small mute">Naqd</span>}</li>)}</ul></section>}
         {others.length > 0 && <section className="card stack"><h2>Boshqa kurslari</h2><ul className="todo">{others.map(o => <li key={o.id}><Link className="grow" href={`/ustoz/oquvchilar/${o.id}`}>{o.title}</Link><span className="num small">{o.percent}%</span></li>)}</ul></section>}
       </div>
     </div>

@@ -20,6 +20,6 @@ export default async function Admin() {
   return <><Header /><main className="page stack loose" style={{ paddingTop: 48, paddingBottom: 80, alignContent: 'start' }}><h1>Maktablar</h1>
     <ul className="list">{rows.map(({ s, owner, courses }) => <li key={s.id} className="row between">
       <div className="stack tight"><Link href={`/u/${s.handle}`}><strong>{s.name}</strong></Link><span className="small mute">{owner.name}, {showPhone(owner.phone)}{owner.phoneVerified ? ' (tasdiqlangan)' : ''}. {day(s.createdAt)}. {courses} ta kurs</span></div>
-      {s.approved ? <Form action={setApproved.bind(null, s.id, false)} submit="Toʻxtatish" button="link bad" className="" confirm={`“${s.name}” kurslari sotuvdan yoʻqoladi. Toʻxtatilsinmi?`} /> : <Form action={setApproved.bind(null, s.id, true)} submit="Tasdiqlash" button="btn sm" className="" />}</li>)}</ul>
+      {s.approved ? <Form action={setApproved.bind(null, s.id, false)} submit="Toʻxtatish" button="link bad" className="" confirm={`“${s.name}” toʻxtatilsinmi? Kurslari sotuvdan yoʻqoladi.`} /> : <Form action={setApproved.bind(null, s.id, true)} submit="Tasdiqlash" button="btn sm" className="" />}</li>)}</ul>
   </main></>
 }

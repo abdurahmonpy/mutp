@@ -9,6 +9,7 @@ import { getDb } from './db.ts'
 import { UserError } from './errors.ts'
 import { deliver } from './core/notify.ts'
 import { claimInvites } from './core/people.ts'
+import { tick } from './core/tick.ts'
 import { can, type Perm, type Role } from './roles.ts'
 import { members, schools, type School } from './schema.ts'
 import { sendTelegram } from './telegram.ts'
@@ -83,7 +84,8 @@ export async function claimMine() {
 export type FormState = { error?: string; ok?: string } | null
 
 /** Yangi bildirishnomalarni javob qaytgandan keyin Telegramga yuboradi. */
-export const flush = async () => { if (botEnabled()) await deliver(await getDb(), sendTelegram) }
+/** Javob ketgandan keyin: vaqti kelgan eslatmalar va Telegram xabarlari. */
+export const flush = async () => { const db = await getDb(); await tick(db); if (botEnabled()) await deliver(db, sendTelegram) }
 
 /** Server action: UserError matnini formaga qaytaradi, qolgan xatolar loglarga tushadi. */
 export async function guard(fn: () => Promise<FormState | void>): Promise<FormState> {

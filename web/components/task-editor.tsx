@@ -3,6 +3,7 @@ import type { Block } from '@/lib/blocks'
 import { newId } from '@/lib/quiz'
 import { GATES, maxPoints, newTask, WAYS, type Criterion, type Gate, type Task, type Way } from '@/lib/task'
 import { bare, BlocksEditor, keyed, type Keyed } from './blocks-editor'
+import { confirmBox } from './overlay'
 import { Icon } from './icons'
 import { Remove, Section } from './teacher'
 
@@ -46,6 +47,6 @@ export function TaskEditor({ task, onChange, courseId }: { task: TaskDraft | nul
         <small className="small">{task.gate === 'accepted' ? 'Darslar ketma-ket ochiladigan kursda oʻquvchi tekshiruvingizni kutib turadi.' : task.gate === 'sent' ? 'Oʻquvchi ishni yuborib, keyingi darsga oʻtaveradi.' : 'Vazifani bajarmasa ham dars tugaydi.'}</small></label>
     </Section>
     <Section title="Namuna yechim" hint="Oʻquvchi buni faqat ishi qabul qilingandan keyin koʻradi. Shart emas."><BlocksEditor blocks={task.sample} types={PARTS} courseId={courseId} onChange={f => onChange(t => t && { ...t, sample: f(t.sample) })} /></Section>
-    <div><button type="button" className="link bad small row" style={{ gap: 6 }} onClick={() => { if (confirm('Uy vazifasi darsdan olib tashlansinmi? Topshirilgan ishlar bazada qoladi.')) onChange(() => null) }}><Icon name="trash" size={16} />Uy vazifasini olib tashlash</button></div>
+    <div><button type="button" className="link bad small row" style={{ gap: 6 }} onClick={async () => { if (await confirmBox('Uy vazifasi darsdan olib tashlansinmi? Topshirilgan ishlar bazada qoladi.', 'Olib tashlash')) onChange(() => null) }}><Icon name="trash" size={16} />Uy vazifasini olib tashlash</button></div>
   </>
 }

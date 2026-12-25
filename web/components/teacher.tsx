@@ -3,8 +3,10 @@ import Link from 'next/link'
 import { useEffect, useState, useTransition, type ReactNode } from 'react'
 import { addLesson, copyLesson, deleteLesson, deleteModule, renameModule, reorder } from '@/app/ustoz/actions'
 import { Form } from './form'
+import { sumParts } from '@/lib/parts'
+import { som } from '@/lib/format'
 import { Icon } from './icons'
-import { Menu, toast } from './overlay'
+import { confirmBox, Menu, toast } from './overlay'
 
 export function ModuleTitle({ id, title }: { id: number; title: string }) {
   return <input className="ghost" defaultValue={title} aria-label="Modul nomi" maxLength={200}
@@ -75,7 +77,7 @@ export function Builder({ courseId, initial }: { courseId: number; initial: Plan
           <button type="button" disabled={!i && !k} onClick={() => step(i, k, -1)}><Icon name="up" size={18} />Yuqoriga</button>
           <button type="button" disabled={i === plan.length - 1 && k === m.lessons.length - 1} onClick={() => step(i, k, 1)}><Icon name="down" size={18} />Pastga</button>
           <Form action={copyLesson.bind(null, l.id)} className="" button="" submit={<><Icon name="copy" size={18} />Nusxa olish</>} />
-          <Form action={deleteLesson.bind(null, l.id)} className="" button="bad" submit={<><Icon name="trash" size={18} />Oʻchirish</>} confirm={`“${l.title}” darsi, uning savollari va oʻquvchilarning undagi natijalari butunlay oʻchadi. Davom etasizmi?`} />
+          <Form action={deleteLesson.bind(null, l.id)} className="" button="bad" submit={<><Icon name="trash" size={18} />Oʻchirish</>} confirm={`“${l.title}” darsi oʻchirilsinmi? Savollari va oʻquvchilarning undagi natijalari ham butunlay oʻchadi.`} />
         </Menu></li>)}</ol>
       <Form action={addLesson.bind(null, m.id)} submit="Qoʻshish" button="btn line sm" className="add"><input name="title" required maxLength={200} aria-label={`${m.title}: yangi dars nomi`} placeholder="+ Yangi dars nomi" /></Form>
     </section>)}
@@ -83,17 +85,17 @@ export function Builder({ courseId, initial }: { courseId: number; initial: Plan
 }
 
 
-type Row = { id?: number; name: string; price: string; oldPrice: string; days: string; description: string }
+type Row = { id?: number; name: string; price: string; oldPrice: string; days: string; description: string; parts: number; partDays: string }
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 10)
 const spaced = (v: string) => v.replace(/\B(?=(\d{3})+$)/g, ' ')
 
-export function TariffEditor({ initial }: { initial: { id: number; name: string; price: number; oldPrice: number | null; accessDays: number | null; description: string }[] }) {
+export function TariffEditor({ initial }: { initial: { id: number; name: string; price: number; oldPrice: number | null; accessDays: number | null; parts: number; partDays: number; description: string }[] }) {
   const [rows, setRows] = useState<Row[]>(initial.length
-    ? initial.map(t => ({ ...t, price: String(t.price), oldPrice: t.oldPrice ? String(t.oldPrice) : '', days: t.accessDays ? String(t.accessDays) : '' }))
-    : [{ name: 'Asosiy', price: '', oldPrice: '', days: '', description: '' }])
+    ? initial.map(t => ({ ...t, price: String(t.price), oldPrice: t.oldPrice ? String(t.oldPrice) : '', days: t.accessDays ? String(t.accessDays) : '', partDays: String(t.partDays) }))
+    : [{ name: 'Asosiy', price: '', oldPrice: '', days: '', description: '', parts: 1, partDays: '30' }])
   const edit = (i: number, patch: Partial<Row>) => setRows(r => r.map((x, k) => (k === i ? { ...x, ...patch } : x)))
   return <div className="stack">
-    <input type="hidden" name="tariffs" value={JSON.stringify(rows.map(({ days, ...r }) => ({ ...r, accessDays: days ? Number(days) : null, price: r.price === '' ? NaN : Number(r.price), oldPrice: r.oldPrice ? Number(r.oldPrice) : null })))} />
+    <input type="hidden" name="tariffs" value={JSON.stringify(rows.map(({ days, ...r }) => ({ ...r, partDays: Number(r.partDays), accessDays: days ? Number(days) : null, price: r.price === '' ? NaN : Number(r.price), oldPrice: r.oldPrice ? Number(r.oldPrice) : null })))} />
     {rows.map((r, i) => <div key={i} className="panel stack">
       <div className="grid2">
         <label className="field"><span>Tarif nomi</span><input className="in" value={r.name} maxLength={40} onChange={e => edit(i, { name: e.target.value })} /></label>
@@ -104,9 +106,13 @@ export function TariffEditor({ initial }: { initial: { id: number; name: string;
         <label className="field"><span>Eski narxi</span><input className="in num" inputMode="numeric" value={spaced(r.oldPrice)} onChange={e => edit(i, { oldPrice: digits(e.target.value) })} placeholder="Ixtiyoriy" /><small className="small">Ustiga chizib koʻrsatiladi</small></label>
         <label className="field"><span>Kirish muddati, kun</span><input className="in num" inputMode="numeric" value={r.days} onChange={e => edit(i, { days: digits(e.target.value).slice(0, 4) })} placeholder="Muddatsiz" /><small className="small">Muddat oʻtgach darslar yopiladi</small></label>
       </div>
+      {Number(r.price) > 0 && <div className="stack" style={{ gap: 12 }}><label className="check"><input type="checkbox" checked={r.parts > 1} onChange={e => edit(i, { parts: e.target.checked ? 3 : 1 })} /><span>Boʻlib toʻlash mumkin<br /><span className="small mute">Birinchi qismdan keyin kurs ochiladi, keyingisi kechiksa yopiladi</span></span></label>
+        {r.parts > 1 && <><div className="grid2"><label className="field"><span>Necha qismga</span><select className="in" value={r.parts} onChange={e => edit(i, { parts: Number(e.target.value) })}>{[2, 3, 4, 5, 6, 8, 10, 12].map(n => <option key={n} value={n}>{n} qism</option>)}</select></label>
+          <label className="field"><span>Qismlar orasi, kun</span><input className="in num" inputMode="numeric" value={r.partDays} onChange={e => edit(i, { partDays: digits(e.target.value).slice(0, 3) })} /></label></div>
+          <p className="small">Oʻquvchi har {r.partDays || '…'} kunda {som(sumParts(Number(r.price), r.parts, 0, 1))} toʻlaydi.</p></>}</div>}
       {rows.length > 1 && <div><button type="button" className="link bad small" onClick={() => setRows(x => x.filter((_, k) => k !== i))}>Tarifni olib tashlash</button></div>}
     </div>)}
-    {rows.length < 4 && <div><button type="button" className="btn line sm" onClick={() => setRows(r => [...r, { name: '', price: '', oldPrice: '', days: '', description: '' }])}>Yana tarif qoʻshish</button></div>}
+    {rows.length < 4 && <div><button type="button" className="btn line sm" onClick={() => setRows(r => [...r, { name: '', price: '', oldPrice: '', days: '', description: '', parts: 1, partDays: '30' }])}>Yana tarif qoʻshish</button></div>}
   </div>
 }
 
@@ -118,9 +124,12 @@ export function useUnsaved(dirty: boolean) {
     if (!dirty) return
     const stop = (e: BeforeUnloadEvent) => e.preventDefault()
     // Sayt ichidagi havolalar sahifani qayta yuklamaydi, ularni alohida ushlaymiz
+    let leaving = false
     const click = (e: MouseEvent) => {
-      const a = (e.target as Element).closest?.('a[href^="/"]')
-      if (a && !a.closest('[data-preview]') && !a.hasAttribute('target') && !confirm('Oʻzgarishlar saqlanmagan. Sahifadan chiqasizmi?')) { e.preventDefault(); e.stopPropagation() }
+      const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="/"]')
+      if (leaving || !a || a.closest('[data-preview]') || a.hasAttribute('target') || e.ctrlKey || e.metaKey) return
+      e.preventDefault(); e.stopPropagation()
+      confirmBox('Saqlamay chiqasizmi? Oxirgi oʻzgarishlar yoʻqoladi.', 'Saqlamay chiqish').then(ok => { if (ok) { leaving = true; a.click() } })
     }
     window.addEventListener('beforeunload', stop); document.addEventListener('click', click, true)
     return () => { window.removeEventListener('beforeunload', stop); document.removeEventListener('click', click, true) }

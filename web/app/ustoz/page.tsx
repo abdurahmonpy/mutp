@@ -4,11 +4,16 @@ import { Avatar, Blank, Delta, toBars } from '@/components/desk-ui'
 import { Copy } from '@/components/form'
 import { Icon, Stars } from '@/components/icons'
 import { Cover } from '@/components/ui'
+import { LiveJoin } from '@/components/live'
 import { requireDesk } from '@/lib/auth'
+import { chatList } from '@/lib/core/chat'
+import { schoolPlans } from '@/lib/core/commerce'
+import { newLeads } from '@/lib/core/leads'
+import { schoolLives } from '@/lib/core/lives'
 import { revenueByDay, totals } from '@/lib/core/stats'
 import { getDb } from '@/lib/db'
 import { origin } from '@/lib/desk'
-import { ago, som, tashkent, day } from '@/lib/format'
+import { ago, som, tashkent, day, time } from '@/lib/format'
 import { queue, recentActivity, schoolCourses, schoolStudents } from '@/lib/queries'
 
 const money = (n: number) => n ? som(n) : '0 soʻm'
@@ -18,6 +23,8 @@ export default async function Today() {
   const db = await getDb(), scope = { schoolId: school.id }
   const [q, courses, students, sum, byDay, host, feed] = await Promise.all([
     queue(school.id), schoolCourses(school.id, true), schoolStudents(school.id), totals(db, scope, 30), can('sales') ? revenueByDay(db, scope, 30) : [], origin(), recentActivity(school.id, can('sales'))])
+  const now = new Date(), [ahead, chats, plans, leads] = await Promise.all([schoolLives(db, school.id, false, 6), chatList(db, user, school.id), can('sales') ? schoolPlans(db, school.id) : [], can('sales') ? newLeads(db, school.id) : 0])
+  const live = ahead.find(l => !l.live.cancelled && l.live.startsAt.getTime() - now.getTime() < 36 * 3600_000), unread = chats.filter(c => c.unread).length, late = plans.filter(p => p.dueAt && p.dueAt < now && !p.waiting).length
   const hour = tashkent(new Date()).getUTCHours()
   const hello = hour < 11 ? 'Xayrli tong' : hour < 18 ? 'Assalomu alaykum' : 'Xayrli kech'
   const url = `${host}/u/${school.handle}`
@@ -35,9 +42,12 @@ export default async function Today() {
     can('sales') && { n: q.receipts, text: 'chek tasdiqlashni kutmoqda', icon: 'wallet' as const, href: '/ustoz/tekshirish' },
     { n: q.works, text: 'topshiriq bahoni kutmoqda', icon: 'quiz' as const, href: '/ustoz/tekshirish?tur=ishlar' },
     { n: q.questions, text: 'savolga javob berilmagan', icon: 'text' as const, href: '/ustoz/tekshirish?tur=savollar' },
+    { n: unread, text: 'suhbatda oʻqilmagan xabar bor', icon: 'chat' as const, href: '/ustoz/suhbat' },
+    { n: leads, text: 'ariza qoʻngʻirogʻingizni kutmoqda', icon: 'funnel' as const, href: '/ustoz/arizalar' },
+    { n: late, text: 'oʻquvchining keyingi toʻlovi kechikdi', icon: 'clock' as const, href: '/ustoz/sotuvlar/bolib' },
   ].filter(w => w !== false).filter(w => w.n > 0)
-  const wait = work.reduce((n, w) => n + w.n, 0), best = [...courses].sort((a, b) => b.students - a.students).slice(0, 5)
-  const quick = [{ href: '/ustoz/tekshirish', icon: 'inbox' as const, label: 'Ishlarni tekshirish', n: wait }, can('content') && { href: '/ustoz/kurslar', icon: 'book' as const, label: 'Kurslar', n: 0 }, can('content') && { href: '/ustoz/ai', icon: 'spark' as const, label: 'AI bilan dars yozish', n: 0 }, can('news') && { href: '/ustoz/xabarlar', icon: 'send' as const, label: 'Xabar yuborish', n: 0 }].filter(x => !!x)
+  const review = q.works + q.questions + (can('sales') ? q.receipts : 0), wait = work.reduce((n, w) => n + w.n, 0), best = [...courses].sort((a, b) => b.students - a.students).slice(0, 5)
+  const quick = [{ href: '/ustoz/tekshirish', icon: 'inbox' as const, label: 'Ishlarni tekshirish', n: review }, can('content') && { href: '/ustoz/kurslar', icon: 'book' as const, label: 'Kurslar', n: 0 }, { href: '/ustoz/jonli', icon: 'live' as const, label: 'Jonli darslar', n: 0 }, can('content') && { href: '/ustoz/ai', icon: 'spark' as const, label: 'AI bilan dars yozish', n: 0 }, can('news') && { href: '/ustoz/xabarlar', icon: 'send' as const, label: 'Xabar yuborish', n: 0 }].filter(x => !!x)
   const stalled = students.filter(s => s.state === 'stalled')
   return <>
     <header className="hello"><p>{day(new Date())}</p><h1>{hello}, {user.name.split(' ')[0]}</h1>
@@ -50,6 +60,9 @@ export default async function Today() {
         <div className="grow"><p className={s.done ? 'mute' : ''}><strong>{s.text}</strong></p>{!s.done && <p className="mute small">{s.hint}</p>}</div>
         {!s.done && (s.href ? <Link href={s.href} className="btn line sm">Ochish</Link> : <span className="tag warn">Kutilmoqda</span>)}</li>)}</ol>
     </section>}
+
+    {live && <section className="live-next slim"><div className="live-date"><b>{time(live.live.startsAt)}</b><span>{day(live.live.startsAt)}</span></div><div className="grow stack tight"><p>Jonli dars, {live.course}</p><h2><Link href={`/ustoz/jonli/${live.live.id}`}>{live.live.title}</Link></h2></div>
+      <LiveJoin id={live.live.id} at={live.live.startsAt.toISOString()} minutes={live.live.minutes} now={now.toISOString()} big staff /></section>}
 
     {can('sales') && <section className="card stack"><div className="row between"><h2>Oxirgi 30 kun</h2><Link href="/ustoz/statistika" className="link small">Toʻliq statistika</Link></div>
       <dl className="figures"><div><dt>Tushum</dt><dd>{money(sum.amount)}</dd><Delta now={sum.amount} before={sum.amountPrev} days={30} /></div>

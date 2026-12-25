@@ -4,20 +4,23 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { after } from 'next/server'
 import { Avatar } from '@/components/desk-ui'
-import { Copy } from '@/components/form'
+import { writeToSchool } from '@/app/suhbat'
+import { Copy, Form } from '@/components/form'
 import { Icon, Stars, type IconName } from '@/components/icons'
+import { AskForm } from '@/components/leads'
 import { ReviewForm } from '@/components/review-form'
 import { Silk } from '@/components/silk'
 import { Book, Cover, Footer, Header, tint } from '@/components/ui'
 import { currentUser, myDesks } from '@/lib/auth'
-import { cleanSource } from '@/lib/core/commerce'
+import { cleanSource, openPlan } from '@/lib/core/commerce'
 import { outline } from '@/lib/core/learning'
 import { isActive, mayReview } from '@/lib/core/people'
 import { countView, rating } from '@/lib/core/stats'
 import { getDb } from '@/lib/db'
 import { origin, param, type Search } from '@/lib/desk'
+import { sumParts } from '@/lib/parts'
 import { rulesOf } from '@/lib/site'
-import { dayYear, som } from '@/lib/format'
+import { dayYear, showPhone, som } from '@/lib/format'
 import { courseBySlug, courseGroups, courseReviews, courseTariffs, doneBy, enrollmentOf } from '@/lib/queries'
 
 const SITES: [RegExp, string][] = [[/(^|\.)(t\.me|telegram\.org)$/, 'telegram'], [/(^|\.)instagram\.com$/, 'instagram'], [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'], [/(^|\.)google\.[a-z.]+$/, 'google'], [/(^|\.)(facebook\.com|fb\.me)$/, 'facebook']]
@@ -49,6 +52,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<'/k
   const db = await getDb(), h = await headers(), source = sourceOf(await searchParams, h)
   const [plan, tariffs, score, reviews, groups, done, site] = await Promise.all([outline(db, c.id), courseTariffs(c.id), rating(db, c.id), courseReviews(c.id, 30), courseGroups(c.id), mine ? doneBy(mine.id) : 0, origin()])
   if (!isStaff && !mine && !h.has('next-router-prefetch') && !BOT.test(h.get('user-agent') ?? 'bot')) after(() => countView(db, c.id, source))
+  const owes = mine && !isActive(mine) ? await openPlan(db, c.id, mine.studentId) : null
   const group = groups.filter(g => g.open && g.startsAt > new Date()).at(-1)
   const videos = plan.reduce((n, m) => n + m.lessons.filter(l => l.video).length, 0), tests = plan.reduce((n, m) => n + m.lessons.filter(l => l.quiz).length, 0), homework = plan.reduce((n, m) => n + m.lessons.filter(l => l.task).length, 0), minutes = plan.reduce((n, m) => n + m.lessons.reduce((k, l) => k + l.minutes, 0), 0)
   const days = [...new Set(tariffs.map(t => t.accessDays))]
@@ -74,23 +78,27 @@ export default async function CoursePage({ params, searchParams }: PageProps<'/k
         <div className="body">
           {mine && isActive(mine) ? <><p><strong>Bu kurs sizda bor.</strong></p><Link className="btn wide" href={`/oqish/${slug}`}>Darsga oʻtish</Link></>
             : isStaff ? <><p className="mute">Bu maktabingiz kursi. Oʻquvchilar bu yerda tariflarni koʻradi.</p><Link className="btn wide" href={`/ustoz/kurslar/${c.id}`}>Kursni tahrirlash</Link></>
+              : owes ? <><p className="price big">{som(owes.next)}</p><p>{owes.paid + 1}-toʻlov vaqti keldi. Toʻlasangiz, toʻxtagan joydan davom etasiz.</p><Link href={`/k/${c.slug}/olish`} className="btn big wide">Keyingi qismni toʻlash</Link></>
               : tariffs.length ? (
                 <form action={`/k/${slug}/olish`} className="stack">
                   {mine && <p className="note warn">Kirish muddatingiz {dayYear(mine.expiresAt!)} kuni tugagan.</p>}
                   {source && <input type="hidden" name="manba" value={source} />}
                   {tariffs.length === 1 ? <>
                     <div className="row" style={{ alignItems: 'baseline' }}><span className="price big">{som(tariffs[0].price)}</span>{tariffs[0].oldPrice && <span className="old num">{som(tariffs[0].oldPrice)}</span>}</div>
+                    {tariffs[0].parts > 1 && <p className="split">yoki {tariffs[0].parts} qismga boʻlib, {som(sumParts(tariffs[0].price, tariffs[0].parts, 0, 1))}dan</p>}
                     {tariffs[0].description && <p className="mute">{tariffs[0].description}</p>}
                     <input type="hidden" name="tarif" value={tariffs[0].id} />
                   </> : <fieldset><legend className="sr">Tarifni tanlang</legend>{tariffs.map((t, i) => (
                     <label key={t.id} className="tariff"><input type="radio" name="tarif" value={t.id} defaultChecked={i === 0} />
                       <span className="stack tight"><span className="row between"><strong>{t.name}</strong><span className="price">{som(t.price)}</span></span>
                         {t.oldPrice && <span className="old small num">{som(t.oldPrice)}</span>}
-                        {t.description && <span className="mute small">{t.description}</span>}
+                        {t.parts > 1 && <span className="small split">yoki {t.parts} qismga boʻlib, {som(sumParts(t.price, t.parts, 0, 1))}dan</span>}{t.description && <span className="mute small">{t.description}</span>}
                         {days.length > 1 && <span className="mute small">{t.accessDays ? `${t.accessDays} kun ochiq turadi` : 'Muddatsiz ochiq'}</span>}</span>
                     </label>))}</fieldset>}
                   <button className="btn big wide">{tariffs.every(t => t.price === 0) ? 'Bepul boshlash' : 'Kursni olish'}</button>
                 </form>) : <p className="mute">Narx hali belgilanmagan.</p>}
+          {!isStaff && !mine && rules.leads && c.status === 'published' && <AskForm courseId={c.id} title={c.title} source={source} name={user?.name} phone={user ? showPhone(user.phone) : undefined} />}
+          {mine && !isStaff && rules.chat && <Form action={writeToSchool.bind(null, s.id)} submit="Ustozga yozish" button="btn line wide" className="" />}
           <ul className="includes">{includes.map(([icon, text]) => <li key={text}><Icon name={icon} size={18} />{text}</li>)}</ul>
           <div className="row small"><a className="link" href={`https://t.me/share/url?url=${encodeURIComponent(`${url}?manba=telegram`)}&text=${encodeURIComponent(c.title)}`} target="_blank" rel="noopener">Telegramda ulashish</a><Copy text={url} className="link">Havolani nusxalash</Copy></div>
         </div>

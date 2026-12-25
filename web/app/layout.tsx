@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Toaster } from '@/components/overlay'
+import { Asker, Toaster } from '@/components/overlay'
 import { Tilt } from '@/components/tilt'
 import './globals.css'
 import './site.css'
@@ -8,6 +8,7 @@ import './cabinet.css'
 import './home.css'
 import './work.css'
 import './board.css'
+import './talk.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3000'),
@@ -20,5 +21,5 @@ export const viewport: Viewport = { themeColor: '#10211c' }
 export const dynamic = 'force-dynamic'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html data-scroll-behavior="smooth" lang="uz"><body>{children}<Toaster /><Tilt /></body></html>
+  return <html data-scroll-behavior="smooth" lang="uz"><body>{children}<Toaster /><Asker /><Tilt /></body></html>
 }

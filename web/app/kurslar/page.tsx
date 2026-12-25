@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { CourseRow, Footer, Header } from '@/components/ui'
+import { CourseCard, Footer, Header } from '@/components/ui'
 import { Filters, Pick } from '@/components/desk'
 import { param, query } from '@/lib/desk'
 import { catalog, categories, SORTS } from '@/lib/queries'
@@ -29,7 +29,7 @@ export default async function Catalog({ searchParams }: PageProps<'/kurslar'>) {
         {['', ...cats].map(c => <Link key={c} href={to(c)} aria-current={c === category ? 'page' : undefined}>{c || 'Hammasi'}</Link>)}
       </nav>}
       {courses.length
-        ? <div className="crows">{courses.map(c => <CourseRow key={c.id} c={c} />)}</div>
+        ? <div className="courses books">{courses.map((c, i) => <CourseCard key={c.id} c={c} first={!i && !filtered && courses.length > 3} wide={!i && !filtered} />)}</div>
         : <div className="empty"><p>{filtered ? 'Bu soʻrovga mos kurs topilmadi.' : 'Hali kurs joylanmagan.'}</p>
           {filtered ? <Link href="/kurslar" className="btn line">Hamma kurslar</Link> : <Link href="/maktab-ochish" className="btn">Birinchi kursni joylash</Link>}</div>}</div>
     </main>

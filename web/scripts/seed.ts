@@ -12,6 +12,7 @@ import { cleanQuestions } from '../lib/quiz.ts'
 import { cleanTask } from '../lib/task.ts'
 import * as t from '../lib/schema.ts'
 import { history } from './seed-history.ts'
+import { live } from './seed-live.ts'
 import { demoSite } from './seed-site.ts'
 
 if (process.env.DATABASE_URL || process.env.NODE_ENV === 'production') { console.error('Namuna faqat lokal bazaga yoziladi.'); process.exit(1) }
@@ -23,9 +24,9 @@ const passwordHash = await hashPassword(PASSWORD)
 if ((await db.select().from(t.users).limit(1)).length) {
   // Eski namuna bazaga faqat yetishmayotgan tarix qo'shiladi, qolganiga tegilmaydi
   const [old] = await db.select({ course: t.courses }).from(t.courses).innerJoin(t.schools, eq(t.schools.id, t.courses.schoolId)).where(and(eq(t.schools.handle, 'dilnoza-english'), eq(t.courses.slug, 'grammatika-asoslari')))
-  if (!old || (await db.select().from(t.promos).where(eq(t.promos.schoolId, old.course.schoolId))).length) { console.error('Baza boʻsh emas, namuna qoʻshilmadi.'); process.exit(1) }
-  await history(db, old.course, passwordHash)
-  console.log('Namuna maktabga sotuv tarixi qoʻshildi.')
+  if (!old) { console.error('Baza boʻsh emas, namuna qoʻshilmadi.'); process.exit(1) }
+  if (!(await db.select().from(t.promos).where(eq(t.promos.schoolId, old.course.schoolId))).length) { await history(db, old.course, passwordHash); console.log('Sotuv tarixi qoʻshildi.') }
+  if (!(await db.select().from(t.chats).where(eq(t.chats.schoolId, old.course.schoolId))).length) { await live(db, old.course); console.log('Suhbat, jonli dars, boʻlib toʻlash va arizalar qoʻshildi.') }
   process.exit(0)
 }
 const person = async (phone: string, name: string, role: 'student' | 'teacher' | 'admin' = 'student') =>
@@ -129,6 +130,7 @@ await completeLesson(db, jasur, grammar.ids[0])
 await buy(madina, grammar, 1)
 await buy(zilola, grammar, 0)
 await history(db, grammar.c, passwordHash)
+await live(db, grammar.c)
 await db.delete(t.notifications)
 console.log('Namuna tayyor. Ustoz: 90 000 00 01, oʻquvchi: 90 000 00 12, admin: 90 000 00 00. Parol: scripts/seed.ts ichida.')
 process.exit(0)

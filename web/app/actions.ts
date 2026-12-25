@@ -6,6 +6,7 @@ import { after } from 'next/server'
 import { clientIp, currentUser, flush, guard, myDesks, requireUser, safePath, signIn, signOut, type FormState } from '@/lib/auth'
 import * as acc from '@/lib/core/account'
 import { discounted, findPromo, placeOrder } from '@/lib/core/commerce'
+import { askCourse } from '@/lib/core/leads'
 import * as learn from '@/lib/core/learning'
 import { notify, notifyStaff } from '@/lib/core/notify'
 import { saveReview } from '@/lib/core/people'
@@ -112,10 +113,21 @@ export async function buy(courseId: number, tariffId: number, _: FormState, d: F
   return guard(async () => {
     const user = await requireUser()
     const id = s(d, 'receipt')
-    const r = await placeOrder(await getDb(), user, { courseId, tariffId, receiptId: /^[0-9a-f-]{36}$/.test(id) ? id : null, promo: s(d, 'promo'), source: s(d, 'source') })
+    const r = await placeOrder(await getDb(), user, { courseId, tariffId, receiptId: /^[0-9a-f-]{36}$/.test(id) ? id : null, promo: s(d, 'promo'), source: s(d, 'source'), split: d.has('split'), rest: d.has('rest') })
     revalidatePath('/', 'layout')
     if (r === 'enrolled') redirect('/kabinet')
     return { ok: 'Chek yuborildi' }
+  })
+}
+
+/** Kurs sahifasidagi savol. Kirmagan odam ham yozadi, shuning uchun manzil bo'yicha cheklangan. */
+export async function askAbout(courseId: number, _: FormState, d: FormData) {
+  return guard(async () => {
+    if (s(d, 'sayt')) return { ok: 'Yuborildi' } // yashirin maydonni faqat robot to'ldiradi
+    const db = await getDb()
+    await acc.limit(db, `ariza:${await clientIp()}`, 8, 60)
+    await askCourse(db, courseId, { name: s(d, 'name'), phone: s(d, 'phone'), question: s(d, 'question'), source: s(d, 'source'), user: await currentUser() })
+    return { ok: 'Savolingiz ustozga yetdi' }
   })
 }
 

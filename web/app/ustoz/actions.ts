@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation'
 import { DESK, guard, myDesks, requireDesk, requireUser, type FormState } from '@/lib/auth'
 import { isPalette } from '@/lib/adras'
 import { cleanBlocks } from '@/lib/blocks'
-import { cleanDays, cleanTariffs, createPromo, reviewOrder, saveTariffs, slugTaken } from '@/lib/core/commerce'
+import { cleanDays, cleanTariffs, createPromo, remindPlan, reviewOrder, saveTariffs, slugTaken, takeCash } from '@/lib/core/commerce'
 import { cleanGift, cleanPlan, PARTS, type Part } from '@/lib/core/ai'
 import { reviewAttempt } from '@/lib/core/learning'
 import { dropReply, extendDue, remind, reviewWork, type Verdict } from '@/lib/core/works'
@@ -60,6 +60,12 @@ export async function approveOrder(id: number, _: FormState) {
 }
 export async function rejectOrder(id: number, _: FormState, d: FormData) {
   return guard(async () => { const { school } = await requireDesk('sales'); await reviewOrder(await getDb(), school.id, id, false, s(d, 'reason')); revalidatePath('/ustoz', 'layout'); return { ok: 'Rad etildi, sabab oʻquvchiga yuborildi' } })
+}
+export async function cashPart(orderId: number, _: FormState) {
+  return guard(async () => { const { school } = await requireDesk('sales'); await takeCash(await getDb(), school.id, orderId); revalidatePath('/ustoz', 'layout'); return { ok: 'Naqd toʻlov yozildi, kirish uzaydi' } })
+}
+export async function remindPart(orderId: number, _: FormState) {
+  return guard(async () => { const { school } = await requireDesk('sales'); await remindPlan(await getDb(), school.id, orderId); return { ok: 'Eslatma yuborildi' } })
 }
 export async function gradeAttempt(id: number, answerIds: string[], _: FormState, d: FormData) {
   return guard(async () => {
@@ -350,7 +356,7 @@ const siteImages = (site: Site) => site.pages.flatMap(p => p.sections).flatMap(x
 export async function saveRules(_: FormState, d: FormData) {
   return guard(async () => {
     const { school } = await requireDesk('school')
-    const rules: Rules = { catalog: d.has('catalog'), questions: d.has('questions'), reviews: d.has('reviews'), welcome: s(d, 'welcome', 280), certText: s(d, 'certText', 200), certSigner: s(d, 'certSigner', 80), certRole: s(d, 'certRole', 80) }
+    const rules: Rules = { catalog: d.has('catalog'), questions: d.has('questions'), reviews: d.has('reviews'), chat: d.has('chat'), leads: d.has('leads'), welcome: s(d, 'welcome', 280), certText: s(d, 'certText', 200), certSigner: s(d, 'certSigner', 80), certRole: s(d, 'certRole', 80) }
     await (await getDb()).update(schools).set({ rules }).where(eq(schools.id, school.id))
     revalidatePath('/', 'layout')
   })

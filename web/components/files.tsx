@@ -88,7 +88,7 @@ export function Attacher({ lessonId, files, onChange, allowFiles = true, allowVo
 const KINDS: [string, string][] = [['audio/mp4;codecs=mp4a.40.2', 'm4a'], ['audio/mp4', 'm4a'], ['audio/webm', 'weba'], ['audio/ogg', 'ogg']]
 const LONGEST = 600
 
-export function Recorder({ onDone }: { onDone: (f: File) => void }) {
+export function Recorder({ onDone, bare }: { onDone: (f: File) => void; bare?: boolean }) {
   const [sec, setSec] = useState<number | null>(null)
   const [error, setError] = useState('')
   const rec = useRef<{ r: MediaRecorder; keep: boolean } | null>(null)
@@ -115,8 +115,8 @@ export function Recorder({ onDone }: { onDone: (f: File) => void }) {
     }
     rec.current = own; r.start(1000); setSec(0)
   }
-  if (sec === null) return <><button type="button" className="btn line sm" onClick={start}><Icon name="mic" size={18} />Ovoz yozish</button>{error && <span className="small verdict bad" role="alert">{error}</span>}</>
+  if (sec === null) return <><button type="button" className={bare ? 'icon' : 'btn line sm'} onClick={start} aria-label="Ovoz yozish" title="Ovoz yozish"><Icon name="mic" size={bare ? 20 : 18} />{!bare && 'Ovoz yozish'}</button>{error && <span className="small verdict bad" role="alert">{error}</span>}</>
   return <span className="rec" role="status"><i aria-hidden /><span className="num">{clock(sec)}</span>
-    <button type="button" className="btn sm" onClick={() => rec.current?.r.stop()}>Tugatish</button>
+    <button type="button" className="btn sm" onClick={() => rec.current?.r.stop()}>{bare ? 'Yuborish' : 'Tugatish'}</button>
     <button type="button" className="link small" onClick={() => { if (rec.current) { rec.current.keep = false; rec.current.r.stop() } }}>Bekor qilish</button></span>
 }

@@ -3,9 +3,10 @@ import { notFound, redirect } from 'next/navigation'
 import { Header } from '@/components/ui'
 import { claimMine, myDesks, requireUser } from '@/lib/auth'
 import { openLesson, outline } from '@/lib/core/learning'
+import { openPlan } from '@/lib/core/commerce'
 import { isActive } from '@/lib/core/people'
 import { getDb } from '@/lib/db'
-import { dayYear } from '@/lib/format'
+import { dayYear, som } from '@/lib/format'
 import { courseBySlug, enrollmentOf } from '@/lib/queries'
 
 /** To'xtagan joydan davom ettiradi. */
@@ -21,6 +22,8 @@ export default async function Continue({ params }: PageProps<'/oqish/[slug]'>) {
   const say = (title: string, text: string, link?: { href: string; label: string }) => <><Header /><main className="page" style={{ paddingTop: 56 }}><div className="stack" style={{ maxWidth: 620 }}>
     <p className="mute">{course.title}</p><h1>{title}</h1><p className="lead">{text}</p>
     <div className="row">{link && <Link className="btn" href={link.href}>{link.label}</Link>}<Link className="btn line" href="/kabinet">Kabinetga qaytish</Link></div></div></main></>
+  const plan = mine && !isActive(mine) ? await openPlan(await getDb(), course.id, user.id) : null
+  if (plan) return say(`${plan.paid + 1}-toʻlov vaqti keldi`, `Navbatdagi qism ${som(plan.next)}. Toʻlov tasdiqlanishi bilan toʻxtagan joydan davom etasiz.`, { href: `/k/${slug}/olish`, label: 'Toʻlash' })
   if (mine && !isActive(mine)) return say('Kirish muddati tugagan', `Kurs ${dayYear(mine.expiresAt!)} sanasida yopilgan. Natijalaringiz saqlangan, qayta olsangiz, toʻxtagan joydan davom etasiz.`,
     course.status === 'published' ? { href: `/k/${slug}/olish`, label: 'Qayta olish' } : undefined)
   const db = await getDb()

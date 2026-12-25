@@ -10,11 +10,13 @@ export const metadata: Metadata = { title: 'Qoidalar va sertifikat' }
 export default async function RulesPage() {
   const { school } = await requireDesk('school')
   const r = rulesOf(school)
-  const toggle = (name: 'catalog' | 'questions' | 'reviews', title: string, text: string) => <label className="check"><input type="checkbox" name={name} defaultChecked={r[name]} /><span className="stack tight"><strong>{title}</strong><span className="mute small">{text}</span></span></label>
+  const toggle = (name: 'catalog' | 'questions' | 'reviews' | 'chat' | 'leads', title: string, text: string) => <label className="check"><input type="checkbox" name={name} defaultChecked={r[name]} /><span className="stack tight"><strong>{title}</strong><span className="mute small">{text}</span></span></label>
   return <Form action={saveRules} submit="Saqlash" className="editor">
     <Section title="Nima yoqilgan boʻlsin">
       {toggle('catalog', 'Umumiy katalogda chiqish', 'Oʻchirsangiz, kurslaringiz faqat maktab saytingizda va havola orqali ochiladi')}
       {toggle('questions', 'Dars ostida savollar', 'Oʻquvchi savol yozadi, jamoangiz “Tekshirish” boʻlimida javob beradi')}
+      {toggle('chat', 'Oʻquvchi maktabga yozishi', 'Kabinetidagi “Suhbat”dan yozadi. Oʻchirsangiz, faqat siz yoza olasiz')}
+      {toggle('leads', 'Kurs sahifasida savol qoldirish', 'Ism va telefon “Arizalar” boʻlimiga tushadi, qoʻngʻiroq qilasiz')}
       {toggle('reviews', 'Sharh va baholar', 'Oʻchirsangiz, sharhlar yashiriladi va yangisi qabul qilinmaydi')}
     </Section>
     <Section title="Yangi oʻquvchiga salom" hint="Kurs ochilganda oʻquvchining kabinetiga keladi. Telegramini ulagan boʻlsa, oʻsha yerga ham.">

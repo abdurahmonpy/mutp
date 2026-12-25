@@ -10,7 +10,7 @@ import { day, time } from '@/lib/format'
 
 export const metadata: Metadata = { title: 'Jadval' }
 const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr']
-const KIND = { start: 'Guruh boshlanadi', lesson: 'Dars ochiladi', end: 'Kirish tugaydi', due: 'Vazifa muddati' }
+const KIND = { live: 'Jonli dars', start: 'Guruh boshlanadi', lesson: 'Dars ochiladi', end: 'Kirish tugaydi', due: 'Vazifa muddati' }
 
 export default async function Schedule({ searchParams }: PageProps<'/kabinet/jadval'>) {
   const { events, activity, today } = await myOverview('/kabinet/jadval')
@@ -19,7 +19,7 @@ export default async function Schedule({ searchParams }: PageProps<'/kabinet/jad
   const start = weekOf(`${month}-01`)[0], days = Array.from({ length: 42 }, (_, i) => shift(start, i)).filter((d, i, all) => i < 35 || all[35].startsWith(month))
   const by = Map.groupBy(events, e => isoDay(e.at)), soon = events.filter(e => isoDay(e.at) >= today)
   return <>
-    <Head title="Jadval" hint="Darslar ochiladigan kunlar, vazifa muddatlari, guruh boshlanishi va kirish muddatlari." />
+    <Head title="Jadval" hint="Jonli darslar, darslar ochiladigan kunlar, vazifa muddatlari, guruh boshlanishi va kirish muddatlari." />
     <div className="cols"><section className="card stack">
       <div className="row between"><h2>{MONTHS[m - 1]} {y}</h2><nav className="row" style={{ gap: 2 }} aria-label="Oy"><Link className="icon" href={`?oy=${to(-1)}`} replace scroll={false} aria-label="Oldingi oy"><Icon name="left" /></Link>{month !== today.slice(0, 7) && <Link className="link small" href="/kabinet/jadval" replace scroll={false}>Bugun</Link>}<Link className="icon" href={`?oy=${to(1)}`} replace scroll={false} aria-label="Keyingi oy"><Icon name="right" /></Link></nav></div>
       <div className="cal" role="table" aria-label={`${MONTHS[m - 1]} ${y}`}><div role="row">{['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map(d => <span key={d} role="columnheader">{d}</span>)}</div>

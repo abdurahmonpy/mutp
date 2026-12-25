@@ -19,8 +19,8 @@ export default async function CourseHub({ children, params }: LayoutProps<'/usto
         : <Form action={publishCourse.bind(null, c.id, true)} submit="Sotuvga chiqarish" button="btn sm" className="" />}
       <Menu label="Kurs amallari">
         <Form action={copyCourse.bind(null, c.id)} className="" button="" submit={<><Icon name="copy" size={18} />Nusxa olish</>} />
-        {live ? <Form action={publishCourse.bind(null, c.id, false)} className="" button="" submit={<><Icon name="lock" size={18} />Sotuvdan olish</>} confirm="Yangi oʻquvchilar kursni sotib ololmaydi. Yozilganlar oʻqishda davom etadi. Olib qoʻyilsinmi?" />
-          : <Form action={deleteCourse.bind(null, c.id)} className="" button="bad" submit={<><Icon name="trash" size={18} />Oʻchirish</>} confirm={`“${c.title}” kursi va barcha darslari butunlay oʻchadi. Davom etasizmi?`} />}
+        {live ? <Form action={publishCourse.bind(null, c.id, false)} className="" button="" submit={<><Icon name="lock" size={18} />Sotuvdan olish</>} confirm="Kurs sotuvdan olinsinmi? Yangi oʻquvchilar uni sotib ololmaydi, yozilganlar oʻqishda davom etadi." />
+          : <Form action={deleteCourse.bind(null, c.id)} className="" button="bad" submit={<><Icon name="trash" size={18} />Oʻchirish</>} confirm={`“${c.title}” oʻchirilsinmi? Kurs barcha darslari bilan butunlay oʻchadi.`} />}
       </Menu>
     </Head>
     <Tabs label="Kurs boʻlimlari" items={[

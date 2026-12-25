@@ -6,6 +6,7 @@ import { UserError } from '@/lib/errors'
 import { checkType } from '@/lib/file-rules'
 import { checkUpload, cloud, saveFile, uploadToken } from '@/lib/files'
 import { can } from '@/lib/roles'
+import { roomOf } from '@/lib/core/chat'
 import { openLesson } from '@/lib/core/learning'
 import { courses, files } from '@/lib/schema'
 
@@ -20,15 +21,19 @@ export async function POST(req: Request) {
   const q = new URL(req.url).searchParams
   const access = q.get('access')
   const name = (q.get('name') ?? '').slice(0, 150)
-  if ((access !== 'public' && access !== 'course' && access !== 'receipt' && access !== 'work') || (!cloud() && !req.body)) return fail('Soʻrov notoʻgʻri.')
+  if ((access !== 'public' && access !== 'course' && access !== 'receipt' && access !== 'work' && access !== 'chat') || (!cloud() && !req.body)) return fail('Soʻrov notoʻgʻri.')
 
   const db = await getDb()
-  let courseId: number | null = null
+  let courseId: number | null = null, chatId: number | null = null
   if (access === 'work') {
     const open = await openLesson(db, user, Number(q.get('lesson')) || 0)
     // Ustoz ham ishga ovozli yoki faylli javob beradi
     if (!open?.allowed || !(open.enrollment || open.isStaff)) return fail('Avval kursga yoziling.', 403)
     courseId = open.course.id
+  } else if (access === 'chat') {
+    const room = await roomOf(db, user, Number(q.get('chat')) || 0)
+    if (!room?.mayWrite) return fail('Bu suhbatga yoza olmaysiz.', 403)
+    chatId = room.chat.id
   } else if (access !== 'receipt') {
     const desk = await myDesk()
     if (!desk || !can(desk.role, 'content')) return fail('Ruxsat yoʻq.', 403)
@@ -43,7 +48,7 @@ export async function POST(req: Request) {
   try {
     const { mime, max } = checkType(name, access)
     const sent = q.get('id')
-    if (!sent) await limit(db, `upload:${user.id}`, access === 'receipt' ? 20 : access === 'work' ? 40 : 300, 60)
+    if (!sent) await limit(db, `upload:${user.id}`, access === 'receipt' ? 20 : access === 'work' ? 40 : access === 'chat' ? 60 : 300, 60)
     // Omborli hostingda ikki qadam: avval ruxsat, fayl yetib borgach yozuv
     if (cloud() && !sent) {
       const id = crypto.randomUUID()
@@ -54,7 +59,7 @@ export async function POST(req: Request) {
     if (sent && (await db.select({ id: files.id }).from(files).where(eq(files.id, sent))).length) return fail('Soʻrov notoʻgʻri.')
     const id = sent ?? crypto.randomUUID()
     const size = sent ? await checkUpload(id, mime, max) : await saveFile(id, req.body!, mime, max)
-    await db.insert(files).values({ id, ownerId: user.id, access, courseId, name, mime, size })
+    await db.insert(files).values({ id, ownerId: user.id, access, courseId, chatId, name, mime, size })
     return Response.json({ id, url: `/f/${id}`, name, mime, size })
   } catch (e) {
     if (e instanceof UserError) return fail(e.message)

@@ -14,6 +14,28 @@ export function Toaster() {
   return <div className="toaster" role="status">{msg && <p className={msg.bad ? 'bad' : undefined}><Icon name={msg.bad ? 'cross' : 'check'} size={18} />{msg.text}</p>}</div>
 }
 
+type Ask = { text: string; yes: string; reply: (ok: boolean) => void }
+/** Brauzerning o'z oynasi o'rniga: tugmada nima bo'lishi yoziladi. */
+export const confirmBox = (text: string, yes = 'Ha') => new Promise<boolean>(reply => window.dispatchEvent(new CustomEvent<Ask>('sorov', { detail: { text, yes, reply } })))
+export function Asker() {
+  const [ask, setAsk] = useState<Ask | null>(null)
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const show = (e: Event) => { setAsk(old => { old?.reply(false); return (e as CustomEvent<Ask>).detail }) }
+    window.addEventListener('sorov', show); return () => window.removeEventListener('sorov', show)
+  }, [])
+  useEffect(() => { if (ask && !ref.current?.open) ref.current?.showModal() }, [ask])
+  if (!ask) return null
+  // Javob darhol qaytadi: yopilish hodisasi kechikishi mumkin. Escape bosilsa, u "yo'q" bo'ladi
+  const end = (yes: boolean) => { ask.reply(yes); ref.current?.close() }
+  // Birinchi jumla savolning o'zi, qolgani izoh
+  const [head, rest] = ask.text.match(/^(.+?[.?!])\s+(.+)$/s)?.slice(1) ?? [ask.text, '']
+  return <dialog ref={ref} className="asker" aria-labelledby="sorov" onClose={() => { ask.reply(false); setAsk(null) }} onClick={e => { if (e.target === e.currentTarget) end(false) }}>
+    <div><h2 id="sorov">{head}</h2>{rest && <p className="mute">{rest}</p>}
+      <p className="row"><button type="button" className="btn" autoFocus onClick={() => end(true)}>{ask.yes}</button><button type="button" className="btn line" onClick={() => end(false)}>Ortga</button></p></div>
+  </dialog>
+}
+
 const Close = createContext<(() => void) | null>(null)
 export const useClose = () => useContext(Close)
 

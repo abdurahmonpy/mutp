@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { writeToSchool } from '@/app/suhbat'
+import { Form } from '@/components/form'
 import { Icon } from '@/components/icons'
 import { Cover, tint } from '@/components/ui'
 import { Weave } from '@/components/weave'
@@ -8,6 +10,7 @@ import { myOverview } from '@/lib/cabinet'
 import { myNotes } from '@/lib/core/cabinet'
 import { getDb } from '@/lib/db'
 import { day, dayYear } from '@/lib/format'
+import { rulesOf } from '@/lib/site'
 
 export const metadata: Metadata = { title: 'Kurs dasturi' }
 
@@ -24,7 +27,7 @@ export default async function MyCoursePage({ params }: PageProps<'/kabinet/kursl
       <div className="say"><p><Link href="/kabinet/kurslar">Kurslarim</Link></p><h1>{c.course.title}</h1><p className="next"><Link href={`/u/${c.school.handle}`}>{c.school.name}</Link>{c.group && `, ${c.group.name}`}{c.e.expiresAt && `. ${c.active ? `${dayYear(c.e.expiresAt)}gacha ochiq` : 'Kirish muddati tugagan'}`}</p>
         <div className="row">{!c.active ? <Link href={`/k/${slug}/olish`} className="btn gold">Qayta olish</Link> : c.percent === 100 ? c.e.certificateCode && <Link href={`/sertifikat/${c.e.certificateCode}`} className="btn gold">Sertifikatni ochish</Link>
           : c.next && !c.next.at && <Link href={`/oqish/${slug}/${c.next.id}`} className="btn gold">{c.done ? 'Davom ettirish' : 'Boshlash'}</Link>}
-          {c.school.telegram && <a href={`https://t.me/${c.school.telegram}`} target="_blank" rel="noopener" className="btn glass">Ustozga yozish</a>}</div>
+          {rulesOf(c.school).chat && <Form action={writeToSchool.bind(null, c.school.id)} submit="Ustozga yozish" button="btn glass" className="" />}</div>
         <div className="track"><Weave percent={c.percent} seed={c.course.title} palette={c.school.palette} /><span className="num">{c.total} darsdan {c.done} tasi tugadi</span></div></div>
     </section>
     <div className="plan">{c.plan.map(m => { const n = m.lessons.filter(l => c.finished.has(l.id)).length; return <section key={m.id} className="card"><div className="row between"><h2>{m.title}</h2><span className="small mute num">{n} / {m.lessons.length}</span></div>

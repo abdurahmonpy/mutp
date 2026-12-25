@@ -4,6 +4,8 @@ import { UserError } from '../errors.ts'
 import { attempts, courses, enrollments, groups, lessons, modules, notes, progress, schools, users, works, workVersions, type User } from '../schema.ts'
 import { dueAt, maxPoints } from '../task.ts'
 import { lockedLessons, openDates, openedAt, openLesson, outline } from './learning.ts'
+import { owedCourses } from './commerce.ts'
+import { myLives } from './lives.ts'
 import { DAY, isActive } from './people.ts'
 import { isoDay } from './stats.ts'
 
@@ -90,16 +92,17 @@ export async function overview(db: Db, user: User, now = new Date()) {
       const m = byEnrollment.get(w.enrollmentId)!, max = maxPoints(v.criteria), given = Object.keys(v.points).length > 0, sum = Object.values(v.points).reduce((a, b) => a + b, 0)
       return [{ id: -v.id, at: v.reviewedAt ?? v.createdAt, lesson, lessonId: w.lessonId, course: m.course.title, courseId: m.course.id, slug: m.course.slug, score: given && max ? Math.round((sum / max) * 100) : 0, pending: !v.decision, passed: v.decision === 'accepted', comment: v.comment, homework: true, points: given ? [sum, max] as [number, number] : null }]
     })].sort((a, b) => +b.at - +a.at)
-  const events = mine.filter(m => m.active).flatMap(m => [
+  const lives = await myLives(db, user.id, now), owed = await owedCourses(db, user.id)
+  const events = [...lives.filter(l => l.state === 'soon' || l.state === 'open').map(l => ({ at: l.startsAt, kind: 'live' as const, title: l.title, course: l.course, href: '/kabinet/jonli' })), ...mine.filter(m => m.active).flatMap(m => [
     ...(m.group && m.group.startsAt > now ? [{ at: m.group.startsAt, kind: 'start' as const, title: `“${m.group.name}” boshlanadi`, course: m.course.title, href: `/kabinet/kurslar/${m.course.slug}` }] : []),
     ...m.plan.flatMap(x => x.lessons).filter(l => m.dates.has(l.id) && !m.finished.has(l.id)).map(l => ({ at: m.dates.get(l.id)!, kind: 'lesson' as const, title: l.title, course: m.course.title, href: `/kabinet/kurslar/${m.course.slug}` })),
     ...tasks.filter(t => t.courseId === m.course.id && t.due && t.state === 'todo').map(t => ({ at: t.due!, kind: 'due' as const, title: t.title, course: t.course, href: `/oqish/${t.slug}/${t.lessonId}#vazifa` })),
-    ...(m.e.expiresAt ? [{ at: m.e.expiresAt, kind: 'end' as const, title: 'Kirish muddati tugaydi', course: m.course.title, href: `/k/${m.course.slug}/olish` }] : []),
-  ]).sort((a, b) => +a.at - +b.at)
+    ...(m.e.expiresAt ? [{ at: m.e.expiresAt, kind: 'end' as const, title: owed.has(m.course.id) ? 'Keyingi toʻlov' : 'Kirish muddati tugaydi', course: m.course.title, href: `/k/${m.course.slug}/olish` }] : []),
+  ])].sort((a, b) => +a.at - +b.at)
   const rank: Record<TaskState, number> = { retry: 0, todo: 1, waiting: 2, failed: 3, done: 4 }
   // Muddati yaqini tepada
   tasks.sort((a, b) => rank[a.state] - rank[b.state] || (a.due?.getTime() ?? Infinity) - (b.due?.getTime() ?? Infinity) || 0)
-  return { courses: mine, tasks, results, events, activity, today, week, streak: streakOf(new Set(activity.keys()), today), current: mine.find(m => m.active && m.percent < 100 && m.next && !m.next.at) ?? mine.find(m => m.active && m.percent < 100) ?? null }
+  return { courses: mine, tasks, results, events, lives, activity, today, week, streak: streakOf(new Set(activity.keys()), today), current: mine.find(m => m.active && m.percent < 100 && m.next && !m.next.at) ?? mine.find(m => m.active && m.percent < 100) ?? null }
 }
 export type Overview = Awaited<ReturnType<typeof overview>>
 export type MyCourse = Overview['courses'][number]

@@ -3,6 +3,7 @@ import { currentUser } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { readFile } from '@/lib/files'
 import { can } from '@/lib/roles'
+import { roomOf } from '@/lib/core/chat'
 import { isActive } from '@/lib/core/people'
 import { courses, enrollments, files, lessons, members, modules, schools, works, workVersions } from '@/lib/schema'
 
@@ -16,6 +17,7 @@ async function mayRead(file: FileRow) {
   if (file.access === 'public') return true
   const user = await currentUser()
   if (user && (user.id === file.ownerId || user.role === 'admin')) return true
+  if (file.access === 'chat') return !!user && !!file.chatId && !!(await roomOf(await getDb(), user, file.chatId))
   if (!file.courseId) return false
   const db = await getDb()
   const [course] = await db.select({ ownerId: schools.ownerId, schoolId: schools.id, status: courses.status }).from(courses)

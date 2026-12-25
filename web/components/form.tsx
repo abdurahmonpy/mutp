@@ -2,7 +2,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { FormState } from '@/lib/auth'
 import { checkType, tooBig, type Access } from '@/lib/file-rules'
-import { toast, useClose } from './overlay'
+import { confirmBox, toast, useClose } from './overlay'
 
 type Action = (state: FormState, data: FormData) => Promise<FormState>
 
@@ -24,10 +24,10 @@ export function Form({ action, children, submit, className = 'stack', button = '
   useEffect(() => { if (state?.ok) done.current?.() }, [state])
   return (
     // Skript yuklanmay turib yuborilsa ham parol va matn manzil satriga tushmaydi
-    <form ref={el} className={className} method="post" onSubmit={e => {
+    <form ref={el} className={className} method="post" onSubmit={async e => {
       e.preventDefault()
-      if (ask && !window.confirm(ask)) return
-      const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter)
+      const by = (e.nativeEvent as SubmitEvent).submitter, data = new FormData(e.currentTarget, by)
+      if (ask && !await confirmBox(ask, by?.textContent?.trim() || undefined)) return
       startTransition(() => dispatch(data))
     }}>
       {children}
@@ -39,7 +39,7 @@ export function Form({ action, children, submit, className = 'stack', button = '
 }
 
 export type Uploaded = { id: string; url: string; name: string; mime: string; size: number }
-export async function uploadFile(file: File, query: { access: Access; course?: string; lesson?: string }, onProgress?: (p: number) => void) {
+export async function uploadFile(file: File, query: { access: Access; course?: string; lesson?: string; chat?: string }, onProgress?: (p: number) => void) {
   // Server ham tekshiradi. Bu yerda esa katta faylni behuda yubormaslik va sababini darhol aytish uchun
   const { max } = checkType(file.name, query.access)
   if (file.size > max) throw tooBig(max)

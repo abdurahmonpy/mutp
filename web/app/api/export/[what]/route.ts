@@ -18,8 +18,8 @@ export async function GET(req: Request, { params }: RouteContext<'/api/export/[w
   let rows: unknown[][]
   if (what === 'oquvchilar') rows = [['Ism', 'Telefon', 'Kurs', 'Guruh', 'Holati', 'Tugatgan dars', 'Jami dars', 'Foiz', 'Yozilgan', 'Oxirgi kirgan', 'Muddati'],
     ...filterStudents(await schoolStudents(school.id), sp).map(s => [s.name, showPhone(s.phone).slice(1), s.title, s.group, STATES[s.state][1], s.done, s.lessons, s.percent, date(s.createdAt), date(s.lastSeenAt), date(s.expiresAt)])]
-  else if (what === 'sotuvlar' && can(role, 'sales')) rows = [['Sana', 'Oʻquvchi', 'Telefon', 'Kurs', 'Tarif', 'Summa', 'Chegirma', 'Promokod', 'Manba', 'Holati', 'Rad sababi'],
-    ...(await schoolOrders(school.id, orderFilter(sp), 10_000)).map(({ order: o, ...r }) => [date(o.createdAt), r.student, showPhone(r.phone).slice(1), r.title, o.tariffName, o.amount, o.discount, r.promo, o.source, ORDER_STATES[o.status][1], o.rejectReason])]
+  else if (what === 'sotuvlar' && can(role, 'sales')) rows = [['Sana', 'Oʻquvchi', 'Telefon', 'Kurs', 'Tarif', 'Qism', 'Summa', 'Chegirma', 'Promokod', 'Manba', 'Holati', 'Rad sababi'],
+    ...(await schoolOrders(school.id, orderFilter(sp), 10_000)).map(({ order: o, ...r }) => [date(o.createdAt), r.student, showPhone(r.phone).slice(1), r.title, o.tariffName, o.parts > 1 ? `${o.part} (${o.parts} tadan)` : '', o.amount, o.discount, r.promo, o.source, ORDER_STATES[o.status][1], o.rejectReason])]
   else if (what === 'baholar') {
     const course = (await schoolCourses(school.id, true)).find(c => String(c.id) === sp.kurs)
     if (!course) return new Response('Topilmadi', { status: 404 })

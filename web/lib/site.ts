@@ -123,6 +123,6 @@ export function cleanSite(raw: unknown): Site {
 }
 
 /** Maktab qoidalari: nimasi yoqiq, sertifikat matni, yangi o'quvchiga salom. */
-export type Rules = { catalog: boolean; questions: boolean; reviews: boolean; welcome: string; certText: string; certSigner: string; certRole: string }
-export const DEFAULT_RULES: Rules = { catalog: true, questions: true, reviews: true, welcome: '', certText: '', certSigner: '', certRole: '' }
+export type Rules = { catalog: boolean; questions: boolean; reviews: boolean; chat: boolean; leads: boolean; welcome: string; certText: string; certSigner: string; certRole: string }
+export const DEFAULT_RULES: Rules = { catalog: true, questions: true, reviews: true, chat: true, leads: true, welcome: '', certText: '', certSigner: '', certRole: '' }
 export const rulesOf = (s: { rules: Partial<Rules> }): Rules => ({ ...DEFAULT_RULES, ...s.rules })

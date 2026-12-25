@@ -47,9 +47,10 @@ export const throttle = pgTable('throttle', {
 export const files = pgTable('files', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerId: integer('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  // public: logotip, muqova. course: dars fayllari. receipt: to'lov cheklari. work: o'quvchi topshirgan ishlar
-  access: text('access', { enum: ['public', 'course', 'receipt', 'work'] }).notNull(),
+  // public: logotip, muqova. course: dars fayllari. receipt: to'lov cheklari. work: o'quvchi topshirgan ishlar. chat: suhbatga qo'yilgan
+  access: text('access', { enum: ['public', 'course', 'receipt', 'work', 'chat'] }).notNull(),
   courseId: integer('course_id'),
+  chatId: integer('chat_id'),
   name: text('name').notNull(),
   mime: text('mime').notNull(),
   size: integer('size').notNull(),
@@ -109,6 +110,8 @@ export const tariffs = pgTable('tariffs', {
   price: integer('price').notNull(), // so'm
   oldPrice: integer('old_price'),
   accessDays: integer('access_days'), // bo'sh bo'lsa muddatsiz
+  parts: integer('parts').notNull().default(1), // 1 = faqat to'liq to'lov
+  partDays: integer('part_days').notNull().default(30), // har qism shuncha kun ochadi
   description: text('description').notNull().default(''),
 }, t => [index().on(t.courseId)])
 
@@ -167,7 +170,13 @@ export const orders = pgTable('orders', {
   promoId: integer('promo_id').references(() => promos.id, { onDelete: 'set null' }),
   accessDays: integer('access_days'),
   source: text('source').notNull().default(''),
-  receiptId: uuid('receipt_id').notNull(),
+  // Bo'lib to'lash: nechanchi qism, jami nechta va umumiy summa. Bir martalik to'lovda 1/1
+  part: integer('part').notNull().default(1),
+  parts: integer('parts').notNull().default(1),
+  partDays: integer('part_days').notNull().default(30),
+  total: integer('total').notNull().default(0),
+  remindedAt: at('reminded_at'), // keyingi qism haqida eslatilgan payt
+  receiptId: uuid('receipt_id'), // bo'lib to'lashning naqd olingan qismida chek yo'q
   status: text('status', { enum: ['pending', 'approved', 'rejected'] }).notNull().default('pending'),
   rejectReason: text('reject_reason').notNull().default(''),
   createdAt: created(),
@@ -327,6 +336,81 @@ export const notifications = pgTable('notifications', {
   createdAt: created(),
 }, t => [index().on(t.userId)])
 
+/** Suhbat: o'quvchi bilan yakkama-yakka yoki kurs (guruh) uchun umumiy. */
+export const chats = pgTable('chats', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  studentId: integer('student_id').references(() => users.id, { onDelete: 'cascade' }), // faqat yakka suhbatda
+  courseId: integer('course_id').references(() => courses.id, { onDelete: 'cascade' }), // faqat umumiy suhbatda
+  groupId: integer('group_id').references(() => groups.id, { onDelete: 'cascade' }), // bo'sh bo'lsa butun kurs
+  readOnly: boolean('read_only').notNull().default(false), // faqat ustoz jamoasi yozadi
+  lastAt: at('last_at').notNull().defaultNow(),
+  createdAt: created(),
+}, t => [
+  uniqueIndex('one_direct_chat').on(t.schoolId, t.studentId).where(sql`${t.studentId} is not null`),
+  uniqueIndex('one_course_chat').on(t.courseId).where(sql`${t.courseId} is not null and ${t.groupId} is null`),
+  uniqueIndex('one_group_chat').on(t.groupId).where(sql`${t.groupId} is not null`),
+  index().on(t.studentId),
+])
+export const messages = pgTable('messages', {
+  id: serial('id').primaryKey(),
+  chatId: integer('chat_id').notNull().references(() => chats.id, { onDelete: 'cascade' }),
+  authorId: integer('author_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  text: text('text').notNull().default(''),
+  files: jsonb('files').$type<Attach[]>().notNull().default([]),
+  replyId: integer('reply_id'),
+  deletedAt: at('deleted_at'),
+  createdAt: created(),
+}, t => [index().on(t.chatId, t.id)])
+export const chatReads = pgTable('chat_reads', {
+  chatId: integer('chat_id').notNull().references(() => chats.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  lastId: integer('last_id').notNull(),
+}, t => [primaryKey({ columns: [t.chatId, t.userId] })])
+
+/** Jonli dars: Zoom, Meet, Telegram yoki YouTube havolasi bilan belgilangan vaqtda. */
+export const lives = pgTable('lives', {
+  id: serial('id').primaryKey(),
+  courseId: integer('course_id').notNull().references(() => courses.id, { onDelete: 'cascade' }),
+  groupId: integer('group_id').references(() => groups.id, { onDelete: 'cascade' }), // bo'sh bo'lsa kursdagi hammaga
+  title: text('title').notNull(),
+  note: text('note').notNull().default(''),
+  url: text('url').notNull(),
+  startsAt: at('starts_at').notNull(),
+  minutes: integer('minutes').notNull(),
+  cancelled: boolean('cancelled').notNull().default(false),
+  recording: text('recording').notNull().default(''),
+  remindedAt: at('reminded_at'),
+  createdAt: created(),
+}, t => [index().on(t.courseId, t.startsAt), index().on(t.startsAt)])
+export const liveVisits = pgTable('live_visits', {
+  liveId: integer('live_id').notNull().references(() => lives.id, { onDelete: 'cascade' }),
+  enrollmentId: integer('enrollment_id').notNull().references(() => enrollments.id, { onDelete: 'cascade' }),
+  createdAt: created(),
+}, t => [primaryKey({ columns: [t.liveId, t.enrollmentId] })])
+
+/** Sotib olishi mumkin bo'lgan odam: savol qoldirgan yoki to'lov sahifasini ochib, to'lamagan. */
+export const leads = pgTable('leads', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  courseId: integer('course_id').notNull().references(() => courses.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  kind: text('kind', { enum: ['form', 'cart'] }).notNull(),
+  name: text('name').notNull(),
+  phone: text('phone').notNull(),
+  question: text('question').notNull().default(''),
+  source: text('source').notNull().default(''),
+  stage: text('stage', { enum: ['new', 'talk', 'later', 'won', 'lost'] }).notNull().default('new'),
+  callAt: at('call_at'), // ustoz o'ziga belgilagan qo'ng'iroq kuni
+  log: jsonb('log').$type<{ at: string; by: string; text: string }[]>().notNull().default([]),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+  createdAt: created(),
+}, t => [uniqueIndex().on(t.courseId, t.phone), index().on(t.schoolId, t.stage)])
+
+export type Chat = typeof chats.$inferSelect
+export type Live = typeof lives.$inferSelect
+export type Lead = typeof leads.$inferSelect
+export type Order = typeof orders.$inferSelect
 export type Work = typeof works.$inferSelect
 export type WorkVersion = typeof workVersions.$inferSelect
 export type User = typeof users.$inferSelect

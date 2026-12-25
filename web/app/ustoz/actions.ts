@@ -7,7 +7,9 @@ import { DESK, guard, myDesks, requireDesk, requireUser, type FormState } from '
 import { isPalette } from '@/lib/adras'
 import { cleanBlocks } from '@/lib/blocks'
 import { cleanDays, cleanTariffs, createPromo, reviewOrder, saveTariffs, slugTaken } from '@/lib/core/commerce'
+import { cleanGift, cleanPlan, PARTS, type Part } from '@/lib/core/ai'
 import { reviewAttempt } from '@/lib/core/learning'
+import { dropReply, extendDue, remind, reviewWork, type Verdict } from '@/lib/core/works'
 import { notify } from '@/lib/core/notify'
 import { addMember, addStudents, AUDIENCES, audienceIds, broadcast, DAY, ownEnrollment, setAccess, setGroup, type Audience } from '@/lib/core/people'
 import { limit } from '@/lib/core/account'
@@ -16,6 +18,7 @@ import { UserError } from '@/lib/errors'
 import { isHandle, slugify } from '@/lib/format'
 import { cleanSite, type Item, type Rules, type Site } from '@/lib/site'
 import { cleanQuestions } from '@/lib/quiz'
+import { cleanTask, endOfDay } from '@/lib/task'
 import { courses, enrollments, files, groups, invites, lessons, members, modules, orders, promos, reviews, schools, tariffs, users } from '@/lib/schema'
 
 const s = (d: FormData, k: string, n = 200) => String(d.get(k) ?? '').trim().slice(0, n)
@@ -68,6 +71,32 @@ export async function gradeAttempt(id: number, answerIds: string[], _: FormState
   })
 }
 
+/** Bahodan keyin keyingi kutayotgan ishga o'tadi. */
+export async function gradeWork(workId: number, versionId: number, next: number | null, input: Verdict): Promise<FormState> {
+  return guard(async () => {
+    const { user, school } = await requireDesk('works')
+    await reviewWork(await getDb(), user, school.id, Number(workId), Number(versionId), input ?? {})
+    revalidatePath('/ustoz', 'layout')
+    if (next) redirect(`/ustoz/tekshirish/${Number(next)}`)
+    return { ok: input.accept ? 'Ish qabul qilindi' : 'Ish tuzatishga qaytarildi' }
+  })
+}
+export async function forgetReply(text: string): Promise<FormState> {
+  return guard(async () => { const { school } = await requireDesk('works'); await dropReply(await getDb(), school.id, String(text)); revalidatePath('/ustoz/tekshirish', 'layout') })
+}
+export async function remindWork(lessonId: number, _: FormState) {
+  return guard(async () => { const { school } = await requireDesk('works'); const n = await remind(await getDb(), school.id, lessonId); revalidatePath('/ustoz/baholar'); return { ok: `${n} oʻquvchiga eslatma yuborildi` } })
+}
+export async function extendWork(enrollmentId: number, lessonId: number, _: FormState, d: FormData) {
+  return guard(async () => {
+    const { school } = await requireDesk('works'), raw = s(d, 'due')
+    if (!/^20\d\d-\d\d-\d\d$/.test(raw)) throw new UserError('Sanani tanlang.')
+    await extendDue(await getDb(), school.id, enrollmentId, lessonId, endOfDay(raw))
+    revalidatePath('/ustoz/baholar')
+    return { ok: 'Yangi muddat oʻquvchiga yuborildi' }
+  })
+}
+
 /* Kurs */
 export async function createCourse(_: FormState, d: FormData) {
   return guard(async () => {
@@ -76,7 +105,6 @@ export async function createCourse(_: FormState, d: FormData) {
     const title = s(d, 'title', 120)
     if (title.length < 3) throw new UserError('Kurs nomini yozing.')
     const [course] = await db.insert(courses).values({ schoolId: school.id, title, slug: await freeSlug(db, title) }).returning()
-    await db.insert(modules).values({ courseId: course.id, title: '1-modul', position: 0 })
     redirect(`/ustoz/kurslar/${course.id}`)
   })
 }
@@ -144,6 +172,8 @@ export async function publishCourse(id: number, on: boolean, _: FormState) {
       if (price.some(t => t.price > 0) && !school.cardNumber) throw new UserError('Avval maktab sozlamalarida toʻlov kartasini kiriting.')
       const [any] = await db.select({ id: lessons.id }).from(lessons).innerJoin(modules, eq(modules.id, lessons.moduleId)).where(eq(modules.courseId, course.id)).limit(1)
       if (!any) throw new UserError('Avval kamida bitta dars qoʻshing.')
+      const unread = await db.select({ title: lessons.title }).from(lessons).innerJoin(modules, eq(modules.id, lessons.moduleId)).where(and(eq(modules.courseId, course.id), eq(lessons.aiDraft, true)))
+      if (unread.length) throw new UserError(`AI yozgan ${unread.length} ta darsni hali koʻrib chiqmadingiz: “${unread[0].title}”${unread.length > 1 ? ' va boshqalar' : ''}. Ochib, oʻqib, saqlang.`)
     }
     await db.update(courses).set({ status: on ? 'published' : 'draft' }).where(eq(courses.id, id))
     refresh(id)
@@ -226,16 +256,48 @@ export async function deleteLesson(id: number, _: FormState) {
     refresh(course.id)
   })
 }
-export type LessonDraft = { title: string; blocks: unknown; questions: unknown; passPercent: number; maxAttempts: number; freePreview: boolean; openAfterDays: number }
+/** Ustoz ko'rib tuzatgan AI dasturi: modul va darslar mavjudlarining oxiriga qo'shiladi. */
+export async function addPlan(courseId: number, raw: unknown): Promise<{ error?: string; lessons?: { id: number; title: string }[] }> {
+  let made: { id: number; title: string }[] = []
+  const r = await guard(async () => {
+    const { db } = await ownCourse(courseId)
+    const plan = cleanPlan(raw)
+    made = await db.transaction(async tx => {
+      const [{ p }] = await tx.select({ p: max(modules.position) }).from(modules).where(eq(modules.courseId, courseId))
+      const out: typeof made = []
+      for (const [i, m] of plan.modules.entries()) {
+        const [mod] = await tx.insert(modules).values({ courseId, title: m.title, position: (p ?? -1) + 1 + i }).returning()
+        out.push(...await tx.insert(lessons).values(m.lessons.map((l, k) => ({ moduleId: mod.id, title: l.title, position: k, minutes: l.minutes, blocks: l.goal ? [{ type: 'text' as const, text: l.goal }] : [] }))).returning({ id: lessons.id, title: lessons.title }))
+      }
+      return out
+    })
+    refresh(courseId)
+  })
+  return r?.error ? { error: r.error } : { lessons: made }
+}
+/** Bir nechta darsni ketma-ket yozdirish: natija "ko'rib chiqing" belgisi bilan saqlanadi. Sotuvdagi kursda ishlamaydi, u yerda o'quvchi darrov ko'rib qoladi. */
+export async function saveGift(id: number, raw: unknown): Promise<FormState> {
+  return guard(async () => {
+    const { db, course, lesson } = await ownLesson(id)
+    if (course.status === 'published') throw new UserError('Kurs sotuvda: darsni ochib, AI yozganini koʻrib saqlang.')
+    const g = cleanGift(raw, Object.keys(PARTS) as Part[])
+    await db.update(lessons).set({
+      blocks: cleanBlocks([...lesson.blocks, ...g.blocks]), questions: cleanQuestions([...lesson.questions, ...g.questions]), task: lesson.task ?? g.task, minutes: lesson.minutes || g.minutes, aiDraft: true,
+    }).where(eq(lessons.id, id))
+    refresh(course.id)
+  })
+}
+export type LessonDraft = { title: string; blocks: unknown; questions: unknown; passPercent: number; maxAttempts: number; freePreview: boolean; openAfterDays: number; minutes: number; task: unknown }
 export async function saveLesson(id: number, draft: LessonDraft): Promise<FormState> {
   return guard(async () => {
-    const { db, course } = await ownLesson(id)
+    const { db, course, lesson } = await ownLesson(id)
     const title = String(draft?.title ?? '').trim().slice(0, 200)
     if (!title) throw new UserError('Dars nomini yozing.')
     const int = (v: unknown, lo: number, hi: number, d: number) => (Number.isInteger(v) ? Math.min(hi, Math.max(lo, v as number)) : d)
     await db.update(lessons).set({
       title, blocks: cleanBlocks(draft.blocks), questions: cleanQuestions(draft.questions),
       passPercent: int(draft.passPercent, 1, 100, 70), maxAttempts: int(draft.maxAttempts, 0, 20, 0), freePreview: draft.freePreview === true, openAfterDays: int(draft.openAfterDays, 0, 365, 0),
+      minutes: int(draft.minutes, 0, 600, 0), task: cleanTask(draft.task, lesson.task), aiDraft: false,
     }).where(eq(lessons.id, id))
     refresh(course.id)
     return { ok: 'Dars saqlandi' }

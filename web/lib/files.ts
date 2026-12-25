@@ -1,4 +1,6 @@
 import 'server-only'
+import { del, get, head } from '@vercel/blob'
+import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, open, rm } from 'node:fs/promises'
 import path from 'node:path'
@@ -45,5 +47,36 @@ export async function saveFile(id: string, body: ReadableStream, mime: string, m
   return size
 }
 
-export const readFile = (id: string, range?: { start: number; end: number }) =>
-  Readable.toWeb(createReadStream(pathOf(id), range)) as ReadableStream
+type Range = { start: number; end: number }
+
+/** Doimiy disk yo'q hostingda (Vercel) fayllar yopiq Blob omborida turadi. */
+export const cloud = () => !!process.env.BLOB_READ_WRITE_TOKEN
+const key = (id: string) => `f/${id}`
+
+async function cloudRead(id: string, range?: Range) {
+  const got = await get(key(id), { access: 'private', token: process.env.BLOB_READ_WRITE_TOKEN, headers: range && { Range: `bytes=${range.start}-${range.end}` } })
+  if (!got?.stream) return null
+  if (range && !got.headers.get('content-range')) throw new Error('Ombor faylning bir qismini bermadi')
+  return got
+}
+
+/** Brauzer katta faylni server orqali emas, shu bir martalik ruxsat bilan to'g'ri omborga yuboradi. */
+export const uploadToken = (id: string, mime: string, max: number) =>
+  generateClientTokenFromReadWriteToken({
+    token: process.env.BLOB_READ_WRITE_TOKEN, pathname: key(id), allowedContentTypes: [mime.split(';')[0]], maximumSizeInBytes: max, validUntil: Date.now() + 2 * 3600_000,
+  })
+
+/** Omborga tushgan faylni tekshiradi: brauzer aytganiga ishonmaymiz. Yaramasa o'chiradi. */
+export async function checkUpload(id: string, mime: string, max: number) {
+  const token = process.env.BLOB_READ_WRITE_TOKEN
+  const { size } = await head(key(id), { token }).catch(() => { throw new UserError('Fayl yuklanmadi. Qayta urining.') })
+  const first = size && size <= max ? await cloudRead(id, { start: 0, end: Math.min(size, 16) - 1 }) : null
+  if (first && looksRight(Buffer.from(await new Response(first.stream).arrayBuffer()), mime)) return size
+  await del(key(id), { token })
+  throw size > max ? tooBig(max) : new UserError('Fayl buzilgan yoki turi boshqa.')
+}
+
+export async function readFile(id: string, range?: Range): Promise<ReadableStream | null> {
+  if (cloud()) return (await cloudRead(id, range))?.stream ?? null
+  return Readable.toWeb(createReadStream(pathOf(id), range)) as ReadableStream
+}

@@ -9,12 +9,14 @@ import { discounted, findPromo, placeOrder } from '@/lib/core/commerce'
 import * as learn from '@/lib/core/learning'
 import { notify, notifyStaff } from '@/lib/core/notify'
 import { saveReview } from '@/lib/core/people'
+import { saveDraft, sendWork, withdrawWork } from '@/lib/core/works'
 import { getDb } from '@/lib/db'
 import { UserError } from '@/lib/errors'
 import { isPalette } from '@/lib/adras'
 import { parsePhone } from '@/lib/format'
 import { rulesOf } from '@/lib/site'
 import type { Answers } from '@/lib/quiz'
+import type { WorkInput } from '@/lib/task'
 import { comments, courses, members, notifications, schools, tariffs, users } from '@/lib/schema'
 
 const s = (d: FormData, k: string) => String(d.get(k) ?? '')
@@ -152,6 +154,27 @@ export async function sendQuiz(lessonId: number, answers: Answers) {
     if (e instanceof UserError) return { error: e.message }
     throw e
   }
+}
+/** Uy vazifasi: qoralama jim saqlanadi, yuborish va qaytarib olish sahifani yangilaydi. */
+async function onWork<T>(fn: () => Promise<T>): Promise<T | { error: string }> {
+  try { return await fn() } catch (e) {
+    if (e instanceof UserError) return { error: e.message }
+    throw e
+  }
+}
+export const draftWork = async (lessonId: number, input: WorkInput) => onWork(async () => { await saveDraft(await getDb(), await requireUser(), Number(lessonId), input); return {} as { error?: string } })
+export async function submitWork(lessonId: number, input: WorkInput) {
+  return onWork(async (): Promise<{ error?: string; certificate?: string | null }> => {
+    const user = await requireUser(), db = await getDb()
+    await acc.limit(db, `work:${user.id}`, 40, 60)
+    const r = await sendWork(db, user, Number(lessonId), input)
+    after(flush)
+    revalidatePath('/', 'layout')
+    return r
+  })
+}
+export async function recallWork(lessonId: number) {
+  return onWork(async (): Promise<{ error?: string }> => { await withdrawWork(await getDb(), await requireUser(), Number(lessonId)); revalidatePath('/', 'layout'); return {} })
 }
 export async function finishLesson(lessonId: number, next: string, _: FormState) {
   return guard(async () => {

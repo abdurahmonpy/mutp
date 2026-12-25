@@ -18,9 +18,9 @@ export function LessonQuiz({ lessonId, questions, passPercent, canTry, palette, 
     if (r.passed) cheer(palette, seed)
     router.refresh()
     return {
-      results: r.results, passed: r.passed || r.pending,
+      results: r.results, why: r.why, passed: r.passed || r.pending,
       summary: r.pending ? <p className="note warn">Javobingiz ustozga yuborildi. Baholangach xabar keladi.</p>
-        : <p className={`note ${r.passed ? 'ok' : 'warn'}`}>{r.total} tadan {r.correct} tasi toʻgʻri: {r.score}%. {r.passed ? 'Dars tugadi.' : `Oʻtish uchun ${passPercent}% kerak.`}</p>,
+        : <p className={`note ${r.passed ? 'ok' : 'warn'}`}>{r.total} tadan {r.correct} tasi toʻgʻri: {r.score}%. {r.passed ? 'Testdan oʻtdingiz.' : `Oʻtish uchun ${passPercent}% kerak.`}</p>,
     }
   }} />
 }

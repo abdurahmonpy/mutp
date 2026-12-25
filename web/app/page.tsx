@@ -1,66 +1,46 @@
 import Link from 'next/link'
 import { headers } from 'next/headers'
-import { Bento } from '@/components/bento'
-import { LoomDemo, SchoolMaker } from '@/components/landing'
-import { Silk } from '@/components/silk'
-import { Stage, type Thing } from '@/components/stage'
-import { Tour } from '@/components/tour'
-import { CourseCard, Footer, Header } from '@/components/ui'
+import { Closing, PlanDemo, SchoolMaker } from '@/components/landing'
+import { CourseRow, Footer, Header } from '@/components/ui'
 import { catalog } from '@/lib/queries'
 
-const THINGS: Thing[] = [
-  { shape: 'kitob', palette: 'nil', seed: 'Til', at: [.47, .02], slim: [.02, -.36], size: 1.25, turn: [.12, -.5, .1] },
-  { shape: 'qalam', palette: 'firuza', at: [.2, .42], slim: [-.62, -.08], turn: [0, .2, -.75] },
-  { shape: 'doppi', palette: 'tun', at: [.74, .4], slim: [.56, -.02], size: 1.1, turn: [.55, .4, -.12] },
-  { shape: 'anor', palette: 'anor', at: [.2, -.5], slim: [-.56, -.7], turn: [.25, 0, .16] },
-  { shape: 'piyola', palette: 'nil', at: [.72, -.5], slim: [.56, -.72], size: 1.1, turn: [.42, .3, .14] },
-  { shape: 'galtak', palette: 'anor', at: [.93, -.08], slim: [0, -.92], size: .9, turn: [.2, 0, -.3] },
+// Har qator saytda hozir ishlaydigan narsa
+const INSIDE: [string, string][] = [
+  ['Dars', 'Video, konspekt, fayl, kartochka va jadval. Oʻquvchi videoni toʻxtagan joyidan davom ettiradi.'],
+  ['Test', 'Olti xil savol. Oʻtish foizi va urinishlar sonini siz belgilaysiz.'],
+  ['Toʻlov', 'Oʻquvchi kartangizga oʻtkazadi va chekini yuboradi. Tasdiqlasangiz, kurs shu zahoti ochiladi.'],
+  ['Sayt', 'Boʻlimlarni almashtirib, oʻz rasmingiz va rangingiz bilan yigʻasiz.'],
+  ['Oʻquvchilar', 'Kim oʻqiyapti, kim toʻxtab qolgan: roʻyxatdan koʻrinadi, xabar ham shu yerdan ketadi.'],
+  ['Jamoa', 'Yordamchi ustozga faqat tekshirishni, menejerga faqat sotuvni ochasiz.'],
+  ['Sertifikat', 'Kurs tugaganda oʻzi beriladi, havolasi orqali haqiqiyligi tekshiriladi.'],
 ]
 
 export default async function Home() {
-  const [courses, host] = [await catalog({ limit: 6 }), (await headers()).get('host') ?? '']
+  const [courses, host] = [await catalog({ limit: 5 }), (await headers()).get('host') ?? '']
   return <>
     <Header over />
-    <main>
+    <main className="home">
       <SchoolMaker host={host} />
 
-      <section className="sec twosides"><div className="page">
-        <h2>Siz tugmani bosasiz, oʻquvchida natija chiqadi</h2>
-        <Tour />
-      </div></section>
+      <section className="page h-sec"><div className="h-head"><h2>Mavzuni ayting, AI dasturini yozadi</h2><p className="lead mute">Modul va darslar roʻyxati, keyin har darsning konspekti, testi va uy vazifasi. Hammasi qoralama: siz tuzatasiz, keyin oʻquvchiga chiqadi.</p></div><PlanDemo /></section>
 
-      <section className="page sec all">
-        <div className="all-head"><h2>Alohida bot, jadval va Excel kerak emas</h2><p className="lead mute">Kurs sotish va oʻqitishga kerakli ishlar bitta kabinetga yigʻilgan. Bularning hammasi hozir ishlaydi.</p></div>
-        <Bento />
-      </section>
+      <section className="page h-sec red"><div className="h-head"><h2>Uy vazifasini qizil ruchka bilan tekshirasiz</h2><p className="lead mute">Matnning kerakli joyini belgilab, izoh yozasiz. Baho siz qoʻygan mezonlardan yigʻiladi. Oʻquvchi tuzatib qayta yuborsa, ikkala nusxa ham saqlanadi.</p></div>
+        <div className="marked"><div><p className="written">Yesterday I <mark data-n="1">go</mark> to the market with my mother. We bought apples and <mark data-n="2">a bread</mark>. <mark className="yaxshi" data-n="3">The seller gave us one apple for free because it was my birthday.</mark></p></div>
+          <div className="stack"><ol className="mnotes"><li><span>Kecha boʻlgan ish: <b>went</b></span></li><li><span>Bread sanalmaydi, “some bread” deng</span></li><li className="yaxshi"><span>Zoʻr, sababini ham aytibsiz</span></li></ol><p className="pts num"><b>17</b> / 20</p></div></div></section>
 
-      <section className="bazar sec">
-        <Stage things={THINGS} />
-        <div className="page"><h2>Nimani bilsangiz, shuni oʻrgating</h2><p className="lead">Til, matematika, tikuvchilik, oshpazlik. Video, matn va topshiriq bilan oʻtsa boʻladigan har qanday darsga joy bor.</p><Link href="/kurslar" className="btn">Kurslarni koʻrish</Link></div>
-      </section>
+      <section className="page h-sec"><div className="h-head"><h2>Maktab ichida nima bor</h2></div><dl className="inside">{INSIDE.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl></section>
 
-      <LoomDemo />
+      {courses.length > 0 && <section className="page h-sec"><div className="h-head row between"><h2>Hozir sotuvda</h2><Link href="/kurslar" className="link">Hamma kurslar</Link></div><div className="crows">{courses.map(c => <CourseRow key={c.id} c={c} />)}</div></section>}
 
-      {courses.length > 0 && <section className="page sec stack loose">
-        <div className="row between"><h2>Hozir sotuvdagi kurslar</h2><Link href="/kurslar" className="link">Hammasini koʻrish</Link></div>
-        <div className="courses">{courses.map(c => <CourseCard key={c.id} c={c} />)}</div>
-      </section>}
-
-      <section className="page sec split">
-        <h2>Boshlashdan oldin soʻraladigan savollar</h2>
+      <section className="page h-sec split"><h2>Koʻp soʻraladi</h2>
         <div className="faq">
           <details><summary>Toʻlov oʻtganini kim tekshiradi?</summary><p>Siz. Chek rasmi dalil emas, shuning uchun tasdiqlashdan oldin bank ilovangizda pul tushganini koʻring. Pul kelmagan boʻlsa, chekni sababi bilan rad etasiz.</p></details>
           <details><summary>Karta raqamimni hamma koʻradimi?</summary><p>Yoʻq. Uni faqat hisobiga kirgan va kursni olmoqchi boʻlgan oʻquvchi toʻlov sahifasida koʻradi.</p></details>
+          <details><summary>AI yozganini oʻquvchi koʻradimi?</summary><p>Siz darsni ochib, saqlamaguningizcha kursni sotuvga chiqarib boʻlmaydi. Oʻquvchiga faqat koʻrib chiqqaningiz boradi.</p></details>
           <details><summary>Videolarimni qayerga joylayman?</summary><p>Faylni toʻgʻridan-toʻgʻri darsga yuklang (500 MB gacha) yoki YouTube va Vimeo havolasini qoʻying. Yuklangan video faqat kursga yozilganlarga ochiladi.</p></details>
           <details><summary>Oldingi oʻquvchilarimni koʻchirsam boʻladimi?</summary><p>Ha. Exceldagi telefon va ismlarni nusxalab, kabinetga qoʻying. Hisobi borlarga kurs darhol, qolganlarga shu raqam bilan roʻyxatdan oʻtganda ochiladi.</p></details>
-          <details><summary>Darslarni tartib bilan ochsa boʻladimi?</summary><p>Ha. “Narx va kirish” boʻlimida yoqsangiz, oʻquvchi oldingi darsni tugatmaguncha keyingisi ochilmaydi. Testli dars belgilangan foizdan oʻtganda tugaydi.</p></details>
-        </div>
-      </section>
-
-      <section className="closing">
-        <Silk mode="field" seed="Ustozxona" palette="anor" />
-        <div className="paper"><h2>Birinchi kursingizni bugun joylang</h2><p className="lead mute">Maktab ochish bepul. Birinchi darsni yozib, sahifangizni bezab koʻring.</p><Link href="/maktab-ochish" className="btn big">Maktab ochish</Link></div>
-      </section>
+        </div></section>
+      <Closing />
     </main>
     <Footer />
   </>

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { closeAccess, extendAccess, saveStudent } from '../../actions'
@@ -12,7 +12,8 @@ import { outline } from '@/lib/core/learning'
 import { getDb } from '@/lib/db'
 import { day, dayYear, showPhone, som } from '@/lib/format'
 import { courseGroups, schoolOrders, schoolStudents, STATES } from '@/lib/queries'
-import { attempts, enrollments, progress } from '@/lib/schema'
+import { attempts, enrollments, progress, works, workVersions } from '@/lib/schema'
+import { maxPoints } from '@/lib/task'
 
 export const metadata: Metadata = { title: 'Oʻquvchi' }
 const FROM = { order: 'Sotib olgan', free: 'Bepul yozilgan', manual: 'Qoʻlda qoʻshilgan' }
@@ -25,6 +26,7 @@ export default async function Student({ params }: PageProps<'/ustoz/oquvchilar/[
   const db = await getDb()
   const [plan, done, tries, [e], groups, orders] = await Promise.all([outline(db, s.courseId), db.select().from(progress).where(eq(progress.enrollmentId, id)), db.select().from(attempts).where(eq(attempts.enrollmentId, id)),
     db.select().from(enrollments).where(eq(enrollments.id, id)), courseGroups(s.courseId), can('sales') ? schoolOrders(school.id, { courseId: s.courseId, q: s.phone }) : []])
+  const jobs = await db.select({ w: works, v: workVersions }).from(works).innerJoin(workVersions, eq(workVersions.workId, works.id)).where(eq(works.enrollmentId, id)).orderBy(desc(workVersions.n))
   const doneAt = new Map(done.map(p => [p.lessonId, p.createdAt]))
   const others = all.filter(r => r.userId === s.userId && r.id !== s.id)
   const open = s.state !== 'closed'
@@ -43,9 +45,9 @@ export default async function Student({ params }: PageProps<'/ustoz/oquvchilar/[
     <div className="cols">
       <section className="card flush"><header><h2>Darslar</h2><span className="mute small">{s.done} / {s.lessons}</span></header>
         <div className="scroll"><table className="tbl"><tbody>{plan.flatMap(m => m.lessons.map(l => {
-          const t = tries.filter(x => x.lessonId === l.id), best = t.filter(x => !x.pending).reduce<number | null>((b, x) => Math.max(b ?? 0, x.score), null), at = doneAt.get(l.id)
+          const t = tries.filter(x => x.lessonId === l.id), best = t.filter(x => !x.pending).reduce<number | null>((b, x) => Math.max(b ?? 0, x.score), null), at = doneAt.get(l.id), job = jobs.find(j => j.w.lessonId === l.id), given = job && Object.values(job.v.points)
           return <tr key={l.id}><td><span className="person"><span className={`ring${at ? ' on' : ''}`}>{at && <Icon name="check" size={14} />}</span><span>{l.title}<br /><span className="mute small">{m.title}</span></span></span></td>
-            <td className="nw">{t.some(x => x.pending) ? <Link href="/ustoz/tekshirish?tur=ishlar" className="tag warn">Tekshirish kerak</Link> : best !== null ? <span className="num">{Math.round(best)}%<span className="mute small">, {t.length} urinish</span></span> : ''}</td><td className="r nw mute">{at ? day(at) : ''}</td></tr>
+            <td className="nw">{t.some(x => x.pending) ? <Link href="/ustoz/tekshirish?tur=ishlar" className="tag warn">Tekshirish kerak</Link> : best !== null ? <span className="num">{Math.round(best)}%<span className="mute small">, {t.length} urinish</span></span> : ''}{l.task && <>{(t.length > 0) && <br />}{job ? <Link className={`tag ${job.w.status === 'sent' ? 'warn' : job.w.status === 'accepted' ? 'ok' : ''}`} href={`/ustoz/tekshirish/${job.w.id}`}>{job.w.status === 'sent' ? 'Ishni tekshirish' : given!.length ? `Uy vazifasi: ${given!.reduce((x, y) => x + y, 0)}/${maxPoints(job.v.criteria)}` : 'Tuzatmoqda'}</Link> : <span className="mute small">Uy vazifasi yoʻq</span>}</>}</td><td className="r nw mute">{at ? day(at) : ''}</td></tr>
         }))}</tbody></table></div></section>
       <div className="stack" style={{ gap: 22 }}>
         <Form action={saveStudent.bind(null, id)} submit="Saqlash" button="btn line sm" className="card stack"><h2>Jamoa uchun</h2>

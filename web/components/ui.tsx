@@ -4,7 +4,7 @@ import { bellItems } from '@/lib/queries'
 import { Bell } from './desk'
 import { Mark } from './mark'
 
-export { Book, Cover, CourseCard, tint, type CourseCardData } from './card'
+export { Book, Cover, CourseCard, CourseRow, tint, type CourseCardData } from './card'
 
 /** `over`: to'q rangli muqova ustida turadigan shaffof ko'rinish. */
 export async function Header({ over = false }: { over?: boolean } = {}) {

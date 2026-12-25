@@ -4,7 +4,7 @@ import { byTeacher, type Answer, type Answers, type PublicQuestion } from '@/lib
 import { FileDrop } from './form'
 import { Icon } from './icons'
 
-export type QuizResult = { results: Record<string, boolean | null>; summary: ReactNode; passed?: boolean }
+export type QuizResult = { results: Record<string, boolean | null>; summary: ReactNode; passed?: boolean; why?: Record<string, string> }
 
 export function Quiz({ questions, submit, retry = true, lessonId }: {
   questions: PublicQuestion[]; submit: (a: Answers) => Promise<QuizResult | { error: string }>; retry?: boolean; lessonId?: number
@@ -17,7 +17,7 @@ export function Quiz({ questions, submit, retry = true, lessonId }: {
   const set = (id: string, a: Answer) => setAnswers(s => ({ ...s, [id]: a }))
 
   return (
-    <form className="quiz" onSubmit={async e => {
+    <form className="quiz" method="post" onSubmit={async e => {
       e.preventDefault()
       setBusy(true); setError('')
       try {
@@ -34,6 +34,7 @@ export function Quiz({ questions, submit, retry = true, lessonId }: {
             {q.kind !== 'blank' && <legend>{questions.length > 1 && `${i + 1}. `}{q.text}</legend>}
             <Field q={q} lessonId={lessonId} n={questions.length > 1 ? `${i + 1}. ` : ''} value={answers[q.id]} set={a => set(q.id, a)} />
             {typeof verdict === 'boolean' && <p className={`verdict ${verdict ? 'ok' : 'bad'}`}>{verdict ? 'Toʻgʻri' : 'Notoʻgʻri'}</p>}
+            {result?.why?.[q.id] && <p className="why"><Icon name="bulb" size={18} /><span>{result.why[q.id]}</span></p>}
           </fieldset>
         )
       })}

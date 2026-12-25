@@ -25,6 +25,15 @@ export type CourseCardData = {
   slug: string; title: string; coverId: string | null; lessons: number; price: number | null; hasMore: boolean
   school: string; palette: string; score?: number | null; inside?: string[]
 }
+/** Bitta kurs bitta qator: nomi, maktabi va narxi bir chiziqda o'qiladi. */
+export function CourseRow({ c }: { c: CourseCardData }) {
+  return <Link href={`/k/${c.slug}`} className="crow" style={tint(c.palette)}>
+    <div className="cloth"><Cover course fileId={c.coverId} seed={c.title} palette={c.palette} /></div>
+    <div className="grow"><h3>{c.title}</h3><p className="mute">{c.school}</p></div>
+    <span className="num mute nowrap crow-n">{c.lessons} ta dars{!!c.score && <span className="score"><Icon name="star" size={14} /><span className="sr">Baho: </span>{c.score.toFixed(1)}</span>}</span>
+    <strong className="price">{c.price === null ? '' : som(c.price)}{c.hasMore && <span className="mute small"> dan</span>}</strong>
+  </Link>
+}
 export function CourseCard({ c, showSchool = true, wide = false }: { c: CourseCardData; showSchool?: boolean; wide?: boolean }) {
   return (
     <Link href={`/k/${c.slug}`} className="course opens" data-tilt style={tint(c.palette)}>

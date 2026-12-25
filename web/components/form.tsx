@@ -23,7 +23,8 @@ export function Form({ action, children, submit, className = 'stack', button = '
   done.current = onDone
   useEffect(() => { if (state?.ok) done.current?.() }, [state])
   return (
-    <form ref={el} className={className} onSubmit={e => {
+    // Skript yuklanmay turib yuborilsa ham parol va matn manzil satriga tushmaydi
+    <form ref={el} className={className} method="post" onSubmit={e => {
       e.preventDefault()
       if (ask && !window.confirm(ask)) return
       const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter)
@@ -37,13 +38,28 @@ export function Form({ action, children, submit, className = 'stack', button = '
   )
 }
 
+export type Uploaded = { id: string; url: string; name: string; mime: string; size: number }
 export async function uploadFile(file: File, query: { access: Access; course?: string; lesson?: string }, onProgress?: (p: number) => void) {
   // Server ham tekshiradi. Bu yerda esa katta faylni behuda yubormaslik va sababini darhol aytish uchun
   const { max } = checkType(file.name, query.access)
   if (file.size > max) throw tooBig(max)
-  return new Promise<{ id: string; url: string; name: string }>((resolve, reject) => {
+  const to = (extra?: { id: string }) => `/api/upload?${new URLSearchParams({ ...query, name: file.name, ...extra })}`
+  if (process.env.NEXT_PUBLIC_CLOUD_FILES) {
+    const ask = async (url: string) => {
+      const res = await fetch(url, { method: 'POST' }).catch(() => { throw new Error('Internet uzildi. Qayta urining.') })
+      const body = await res.json().catch(() => null)
+      if (!res.ok || !body) throw new Error(body?.error ?? 'Fayl yuklanmadi. Qayta urining.')
+      return body
+    }
+    const { id, token, mime } = await ask(to())
+    const { put } = await import('@vercel/blob/client')
+    await put(`f/${id}`, file, { access: 'private', token, contentType: mime, multipart: file.size > 20 * 1024 * 1024, onUploadProgress: e => onProgress?.(e.loaded / e.total) })
+      .catch(() => { throw new Error('Fayl yuklanmadi. Internetni tekshirib, qayta urining.') })
+    return await ask(to({ id })) as Uploaded
+  }
+  return new Promise<Uploaded>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `/api/upload?${new URLSearchParams({ ...query, name: file.name })}`)
+    xhr.open('POST', to())
     xhr.responseType = 'json'
     xhr.upload.onprogress = e => onProgress?.(e.loaded / e.total)
     xhr.onload = () => (xhr.status === 200 ? resolve(xhr.response) : reject(new Error(xhr.response?.error ?? 'Fayl yuklanmadi. Qayta urining.')))

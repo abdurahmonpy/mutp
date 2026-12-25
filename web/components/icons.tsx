@@ -41,6 +41,13 @@ const PATHS = {
   image: 'M3 4h14v12H3zM3 13l4-4 3.5 3.5L13 10l4 4M13 7.5h.01',
   sound: 'M3 8v4h3l4 3.5v-11L6 8zM13 7.5a3.5 3.5 0 010 5M15.2 5a7 7 0 010 10',
   heading: 'M5 4v12M15 4v12M5 10h10',
+  mic: 'M10 12a3 3 0 003-3V5a3 3 0 00-6 0v4a3 3 0 003 3zM4.5 9a5.5 5.500 0 0011 0M10 14.500V17.500',
+  fold: 'M3.500 4h13v12h-13zM7 9l3 3 3-3',
+  cards: 'M6 6.500h11v10H6zM3 13.500v-10h11',
+  table: 'M3 4h14v12H3zM3 8h14M3 12h14M8 4v12',
+  bulb: 'M7.500 13.500a5 5 0 115 0V15h-5zM8 17.500h4',
+  pen: 'M4 16l1-4 8.500-8.500 3 3L8 15zM11.500 5.500l3 3',
+  spark: 'M8.500 3.500 10 8.500l5 1.500-5 1.500-1.500 5L7 11.500 2 10l5-1.500zM15.500 2.500v4M13.500 4.500h4',
   calendar: 'M3.5 5h13v12h-13zM3.5 8.5h13M7 3v3M13 3v3',
 } as const
 export type IconName = keyof typeof PATHS

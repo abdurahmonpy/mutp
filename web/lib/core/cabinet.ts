@@ -1,8 +1,9 @@
 import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm'
 import type { Db } from '../db.ts'
 import { UserError } from '../errors.ts'
-import { attempts, courses, enrollments, groups, lessons, modules, notes, progress, schools, users, type User } from '../schema.ts'
-import { lockedLessons, openDates, openLesson, outline } from './learning.ts'
+import { attempts, courses, enrollments, groups, lessons, modules, notes, progress, schools, users, works, workVersions, type User } from '../schema.ts'
+import { dueAt, maxPoints } from '../task.ts'
+import { lockedLessons, openDates, openedAt, openLesson, outline } from './learning.ts'
 import { DAY, isActive } from './people.ts'
 import { isoDay } from './stats.ts'
 
@@ -21,7 +22,11 @@ export function streakOf(days: ReadonlySet<string>, today: string) {
 }
 
 export type TaskState = 'todo' | 'retry' | 'waiting' | 'failed' | 'done'
-export type Task = { courseId: number; slug: string; course: string; lessonId: number; title: string; state: TaskState; score: number | null; comment: string; left: number | null }
+export type Task = {
+  kind: 'test' | 'work'; courseId: number; slug: string; course: string; lessonId: number; title: string; state: TaskState; score: number | null; comment: string; left: number | null
+  /** Faqat uy vazifasida: muddati, balli va qoralama bor-yo'qligi. */
+  due: Date | null; late: boolean; points: [number, number] | null; draft: boolean
+}
 
 /** O'quvchi kabineti uchun hammasi bitta joydan: kurslar, keyingi darslar, topshiriqlar, sanalar va faollik. */
 export async function overview(db: Db, user: User, now = new Date()) {
@@ -29,29 +34,43 @@ export async function overview(db: Db, user: User, now = new Date()) {
     .innerJoin(schools, eq(schools.id, courses.schoolId)).leftJoin(groups, eq(groups.id, enrollments.groupId)).where(eq(enrollments.studentId, user.id))
     .orderBy(sql`${enrollments.lastSeenAt} desc nulls last`, desc(enrollments.id))
   const ids = rows.map(r => r.e.id)
-  const [done, tries, plans] = await Promise.all([
+  const [done, tries, plans, sent] = await Promise.all([
     ids.length ? db.select().from(progress).where(inArray(progress.enrollmentId, ids)) : [],
     ids.length ? db.select({ a: attempts, lesson: lessons.title, homework: sql<boolean>`not exists (select 1 from jsonb_array_elements(${lessons.questions}) q where q->>'kind' not in ('long', 'file'))` }).from(attempts).innerJoin(lessons, eq(lessons.id, attempts.lessonId)).where(inArray(attempts.enrollmentId, ids)).orderBy(desc(attempts.id)) : [],
     Promise.all(rows.map(r => outline(db, r.course.id))),
+    ids.length ? db.select({ w: works, v: workVersions, lesson: lessons.title }).from(works).innerJoin(lessons, eq(lessons.id, works.lessonId)).leftJoin(workVersions, eq(workVersions.workId, works.id)).where(inArray(works.enrollmentId, ids)).orderBy(desc(workVersions.id)) : [],
   ])
-  const quizIds = plans.flat().flatMap(m => m.lessons).filter(l => l.quiz).map(l => l.id)
-  const limits = new Map((quizIds.length ? await db.select({ id: lessons.id, max: lessons.maxAttempts }).from(lessons).where(inArray(lessons.id, quizIds)) : []).map(l => [l.id, l.max]))
+  const workIds = plans.flat().flatMap(m => m.lessons).filter(l => l.quiz || l.task).map(l => l.id)
+  const rulesFor = new Map((workIds.length ? await db.select({ id: lessons.id, max: lessons.maxAttempts, pass: lessons.passPercent, task: lessons.task }).from(lessons).where(inArray(lessons.id, workIds)) : []).map(l => [l.id, l]))
 
   const tasks: Task[] = []
   const mine = rows.map(({ e, course, school, group }, i) => {
     const plan = plans[i], all = plan.flatMap(m => m.lessons)
-    const finished = new Set(done.filter(p => p.enrollmentId === e.id).map(p => p.lessonId))
+    const doneAt = new Map(done.filter(p => p.enrollmentId === e.id).map(p => [p.lessonId, p.createdAt])), finished = new Set(doneAt.keys())
     const dates = openDates(plan, group?.startsAt ?? e.createdAt, now), locked = lockedLessons(plan, finished, course.sequential)
     for (const id of dates.keys()) if (!finished.has(id)) locked.add(id)
     const active = isActive(e)
     const next = all.find(l => !finished.has(l.id) && !locked.has(l.id)) ?? all.find(l => !finished.has(l.id)) ?? null
     if (active) for (const l of all) {
-      if (!l.quiz || (locked.has(l.id) && !finished.has(l.id))) continue
-      const own = tries.filter(t => t.a.enrollmentId === e.id && t.a.lessonId === l.id).map(t => t.a), graded = own.filter(a => !a.pending), max = limits.get(l.id) ?? 0
+      const rule = rulesFor.get(l.id)
+      if (!rule || (locked.has(l.id) && !finished.has(l.id))) continue
+      const base = { courseId: course.id, slug: course.slug, course: course.title, lessonId: l.id, title: l.title }
+      if (rule.task) {
+        const own = sent.filter(x => x.w.enrollmentId === e.id && x.w.lessonId === l.id), work = own[0]?.w, last = own.find(x => x.v?.decision)?.v
+        const due = dueAt(rule.task, openedAt(all, l.id, group?.startsAt ?? e.createdAt, doneAt, course.sequential, now), work?.dueAt ?? null), missed = !!due && now > due, status = work?.status ?? 'draft'
+        const sum = last && Object.keys(last.points).length ? Object.values(last.points).reduce((a, b) => a + b, 0) : null, max = last ? maxPoints(last.criteria) : 0
+        tasks.push({
+          ...base, kind: 'work', comment: last?.comment ?? '', left: null, due: status === 'draft' ? due : null, late: missed && status === 'draft', draft: status === 'draft' && !!(work?.text || work?.link || work?.files.length),
+          points: sum !== null && max ? [sum, max] : null, score: sum !== null && max ? Math.round((sum / max) * 100) : null,
+          state: status === 'accepted' ? 'done' : status === 'sent' ? 'waiting' : status === 'returned' ? 'retry' : missed && !rule.task.late ? 'failed' : 'todo',
+        })
+      }
+      if (!l.quiz) continue
+      const own = tries.filter(t => t.a.enrollmentId === e.id && t.a.lessonId === l.id).map(t => t.a), graded = own.filter(a => !a.pending), max = rule.max
       tasks.push({
-        courseId: course.id, slug: course.slug, course: course.title, lessonId: l.id, title: l.title, comment: graded[0]?.comment ?? '', left: max ? Math.max(0, max - own.length) : null,
+        ...base, kind: 'test', due: null, late: false, points: null, draft: false, comment: graded[0]?.comment ?? '', left: max ? Math.max(0, max - own.length) : null,
         score: graded.length ? Math.round(Math.max(...graded.map(a => a.score))) : null,
-        state: finished.has(l.id) ? 'done' : own.some(a => a.pending) ? 'waiting' : !own.length ? 'todo' : max && own.length >= max ? 'failed' : 'retry',
+        state: finished.has(l.id) || graded.some(a => a.score >= rule.pass) ? 'done' : own.some(a => a.pending) ? 'waiting' : !own.length ? 'todo' : max && own.length >= max ? 'failed' : 'retry',
       })
     }
     const count = all.filter(l => finished.has(l.id)).length
@@ -62,17 +81,24 @@ export async function overview(db: Db, user: User, now = new Date()) {
   })
 
   const activity = new Map<string, number>()
-  for (const at of [...done.map(p => p.createdAt), ...tries.map(t => t.a.createdAt)]) { const d = isoDay(at); activity.set(d, (activity.get(d) ?? 0) + 1) }
+  for (const at of [...done.map(p => p.createdAt), ...tries.map(t => t.a.createdAt), ...sent.flatMap(x => (x.v ? [x.v.createdAt] : []))]) { const d = isoDay(at); activity.set(d, (activity.get(d) ?? 0) + 1) }
   const today = isoDay(now), week = weekOf(today).map(day => ({ day, on: activity.has(day) }))
   const byEnrollment = new Map(mine.map(m => [m.e.id, m]))
-  const results = tries.map(({ a, lesson, homework }) => { const m = byEnrollment.get(a.enrollmentId)!; return { id: a.id, at: a.createdAt, lesson, lessonId: a.lessonId, course: m.course.title, courseId: m.course.id, slug: m.course.slug, score: Math.round(a.score), pending: a.pending, passed: m.finished.has(a.lessonId), comment: a.comment, homework } })
+  const results = [...tries.map(({ a, lesson, homework }) => { const m = byEnrollment.get(a.enrollmentId)!; return { id: a.id, at: a.createdAt, lesson, lessonId: a.lessonId, course: m.course.title, courseId: m.course.id, slug: m.course.slug, score: Math.round(a.score), pending: a.pending, passed: m.finished.has(a.lessonId) || (!a.pending && a.score >= (rulesFor.get(a.lessonId)?.pass ?? 101)), comment: a.comment, homework, points: null as [number, number] | null } }),
+    ...sent.flatMap(({ w, v, lesson }) => {
+      if (!v) return []
+      const m = byEnrollment.get(w.enrollmentId)!, max = maxPoints(v.criteria), given = Object.keys(v.points).length > 0, sum = Object.values(v.points).reduce((a, b) => a + b, 0)
+      return [{ id: -v.id, at: v.reviewedAt ?? v.createdAt, lesson, lessonId: w.lessonId, course: m.course.title, courseId: m.course.id, slug: m.course.slug, score: given && max ? Math.round((sum / max) * 100) : 0, pending: !v.decision, passed: v.decision === 'accepted', comment: v.comment, homework: true, points: given ? [sum, max] as [number, number] : null }]
+    })].sort((a, b) => +b.at - +a.at)
   const events = mine.filter(m => m.active).flatMap(m => [
     ...(m.group && m.group.startsAt > now ? [{ at: m.group.startsAt, kind: 'start' as const, title: `“${m.group.name}” boshlanadi`, course: m.course.title, href: `/kabinet/kurslar/${m.course.slug}` }] : []),
     ...m.plan.flatMap(x => x.lessons).filter(l => m.dates.has(l.id) && !m.finished.has(l.id)).map(l => ({ at: m.dates.get(l.id)!, kind: 'lesson' as const, title: l.title, course: m.course.title, href: `/kabinet/kurslar/${m.course.slug}` })),
+    ...tasks.filter(t => t.courseId === m.course.id && t.due && t.state === 'todo').map(t => ({ at: t.due!, kind: 'due' as const, title: t.title, course: t.course, href: `/oqish/${t.slug}/${t.lessonId}#vazifa` })),
     ...(m.e.expiresAt ? [{ at: m.e.expiresAt, kind: 'end' as const, title: 'Kirish muddati tugaydi', course: m.course.title, href: `/k/${m.course.slug}/olish` }] : []),
   ]).sort((a, b) => +a.at - +b.at)
   const rank: Record<TaskState, number> = { retry: 0, todo: 1, waiting: 2, failed: 3, done: 4 }
-  tasks.sort((a, b) => rank[a.state] - rank[b.state])
+  // Muddati yaqini tepada
+  tasks.sort((a, b) => rank[a.state] - rank[b.state] || (a.due?.getTime() ?? Infinity) - (b.due?.getTime() ?? Infinity) || 0)
   return { courses: mine, tasks, results, events, activity, today, week, streak: streakOf(new Set(activity.keys()), today), current: mine.find(m => m.active && m.percent < 100 && m.next && !m.next.at) ?? mine.find(m => m.active && m.percent < 100) ?? null }
 }
 export type Overview = Awaited<ReturnType<typeof overview>>

@@ -22,7 +22,8 @@ export function Modal({ label, title, hint, className = 'btn', icon, wide, child
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
-  useEffect(() => { if (open) ref.current?.showModal() }, [open])
+  // Brauzer birinchi tugmaga (yopish) fokus beradi: yoziladigan maydon bo'lsa, kursor o'shanga tushsin.
+  useEffect(() => { if (!open) return; ref.current?.showModal(); ref.current?.querySelector<HTMLElement>('.modal > :not(header) :is(input:not([type=hidden], [type=checkbox], [type=radio], [type=file]), textarea), .modal > input:not([type=hidden])')?.focus() }, [open])
   const close = () => ref.current?.close()
   return <>
     <button type="button" className={className} onClick={() => setOpen(true)}>{icon && <Icon name={icon} size={18} />}{label}</button>

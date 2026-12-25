@@ -11,7 +11,7 @@ export function ModuleTitle({ id, title }: { id: number; title: string }) {
     onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
     onBlur={e => { const v = e.target.value.trim(); if (!v) e.target.value = title; else if (v !== title) renameModule(id, v) }} />
 }
-type PlanLesson = { id: number; title: string; freePreview: boolean; quiz: boolean; video: boolean; openAfterDays: number }
+type PlanLesson = { id: number; title: string; freePreview: boolean; quiz: boolean; task: boolean; video: boolean; words: boolean; aiDraft: boolean; minutes: number; openAfterDays: number }
 type Plan = { id: number; title: string; lessons: PlanLesson[] }[]
 /** Dastur: sudrab yoki menyudan ko'chiriladi, tartib darhol saqlanadi. */
 export function Builder({ courseId, initial }: { courseId: number; initial: Plan }) {
@@ -70,7 +70,7 @@ export function Builder({ courseId, initial }: { courseId: number; initial: Plan
         <span className="grip" {...grab('l', l.id)} title="Sudrab koʻchiring"><Icon name="drag" /></span>
         <span className="kind"><Icon name={l.quiz ? 'quiz' : l.video ? 'play' : 'text'} size={18} /></span>
         <Link href={`/ustoz/kurslar/${courseId}/dars/${l.id}`}>{l.title}</Link>
-        {l.openAfterDays > 0 && <span className="tag">{l.openAfterDays}-kundan</span>}{l.freePreview && <span className="tag ok">Bepul</span>}
+        {l.aiDraft && <span className="tag warn">Koʻrib chiqing</span>}<span className="has"><i className={l.video ? 'on' : undefined}>Video</i><i className={l.words ? 'on' : undefined}>Konspekt</i><i className={l.task ? 'on' : undefined}>Vazifa</i><i className={l.quiz ? 'on' : undefined}>Test</i></span>{l.minutes > 0 && <span className="num mute small nowrap">{l.minutes} daq</span>}{l.openAfterDays > 0 && <span className="tag">{l.openAfterDays}-kundan</span>}{l.freePreview && <span className="tag ok">Bepul</span>}
         <Menu label={`${l.title}: amallar`}>
           <button type="button" disabled={!i && !k} onClick={() => step(i, k, -1)}><Icon name="up" size={18} />Yuqoriga</button>
           <button type="button" disabled={i === plan.length - 1 && k === m.lessons.length - 1} onClick={() => step(i, k, 1)}><Icon name="down" size={18} />Pastga</button>
@@ -126,5 +126,5 @@ export function useUnsaved(dirty: boolean) {
     return () => { window.removeEventListener('beforeunload', stop); document.removeEventListener('click', click, true) }
   }, [dirty])
 }
-export const Section = ({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) =>
-  <section className="card stack"><div className="stack tight"><h2>{title}</h2>{hint && <p className="mute small">{hint}</p>}</div>{children}</section>
+export const Section = ({ title, hint, action, children }: { title: string; hint?: ReactNode; action?: ReactNode; children: ReactNode }) =>
+  <section className="card stack"><div className="row between"><div className="stack tight"><h2>{title}</h2>{hint && <p className="mute small">{hint}</p>}</div>{action}</div>{children}</section>

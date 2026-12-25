@@ -4,7 +4,7 @@ import { limit } from '@/lib/core/account'
 import { getDb } from '@/lib/db'
 import { UserError } from '@/lib/errors'
 import { checkType } from '@/lib/file-rules'
-import { saveFile } from '@/lib/files'
+import { checkUpload, cloud, saveFile, uploadToken } from '@/lib/files'
 import { can } from '@/lib/roles'
 import { openLesson } from '@/lib/core/learning'
 import { courses, files } from '@/lib/schema'
@@ -20,13 +20,14 @@ export async function POST(req: Request) {
   const q = new URL(req.url).searchParams
   const access = q.get('access')
   const name = (q.get('name') ?? '').slice(0, 150)
-  if ((access !== 'public' && access !== 'course' && access !== 'receipt' && access !== 'work') || !req.body) return fail('Soʻrov notoʻgʻri.')
+  if ((access !== 'public' && access !== 'course' && access !== 'receipt' && access !== 'work') || (!cloud() && !req.body)) return fail('Soʻrov notoʻgʻri.')
 
   const db = await getDb()
   let courseId: number | null = null
   if (access === 'work') {
     const open = await openLesson(db, user, Number(q.get('lesson')) || 0)
-    if (!open?.enrollment || !open.allowed) return fail('Avval kursga yoziling.', 403)
+    // Ustoz ham ishga ovozli yoki faylli javob beradi
+    if (!open?.allowed || !(open.enrollment || open.isStaff)) return fail('Avval kursga yoziling.', 403)
     courseId = open.course.id
   } else if (access !== 'receipt') {
     const desk = await myDesk()
@@ -40,12 +41,21 @@ export async function POST(req: Request) {
     }
   }
   try {
-    await limit(db, `upload:${user.id}`, access === 'receipt' ? 20 : access === 'work' ? 40 : 300, 60)
     const { mime, max } = checkType(name, access)
-    const id = crypto.randomUUID()
-    const size = await saveFile(id, req.body, mime, max)
+    const sent = q.get('id')
+    if (!sent) await limit(db, `upload:${user.id}`, access === 'receipt' ? 20 : access === 'work' ? 40 : 300, 60)
+    // Omborli hostingda ikki qadam: avval ruxsat, fayl yetib borgach yozuv
+    if (cloud() && !sent) {
+      const id = crypto.randomUUID()
+      return Response.json({ id, token: await uploadToken(id, mime, max), mime: mime.split(';')[0] })
+    }
+    if (sent && (!cloud() || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(sent))) return fail('Soʻrov notoʻgʻri.')
+    // Yozuvi bor faylni boshqa odam o'ziga yozib ololmasin
+    if (sent && (await db.select({ id: files.id }).from(files).where(eq(files.id, sent))).length) return fail('Soʻrov notoʻgʻri.')
+    const id = sent ?? crypto.randomUUID()
+    const size = sent ? await checkUpload(id, mime, max) : await saveFile(id, req.body!, mime, max)
     await db.insert(files).values({ id, ownerId: user.id, access, courseId, name, mime, size })
-    return Response.json({ id, url: `/f/${id}`, name })
+    return Response.json({ id, url: `/f/${id}`, name, mime, size })
   } catch (e) {
     if (e instanceof UserError) return fail(e.message)
     throw e

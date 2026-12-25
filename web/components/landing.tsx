@@ -1,98 +1,56 @@
 'use client'
-import { useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { adrasUrl, palette as colorsOf, PALETTES } from '@/lib/adras'
+import Link from 'next/link'
+import { useDeferredValue, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { palette as colorsOf, PALETTES } from '@/lib/adras'
 import { coverUrl } from '@/lib/cover'
 import { slugify } from '@/lib/format'
-import { grade, publicQuestion, type Question } from '@/lib/quiz'
-import { Quiz } from './quiz'
-import { Silk } from './silk'
+import { Door } from './door'
+import { Icon } from './icons'
 
-// eslint-disable-next-line @next/next/no-img-element
-const Cloth = ({ seed, palette }: { seed: string; palette: string }) => <div className="cloth"><img src={adrasUrl(palette, seed)} alt="" /></div>
 const vars = (key: string) => { const p = colorsOf(key); return { '--main': p.main, '--deep': p.deep } as CSSProperties }
-const SAMPLE_NAME = 'Dilnoza English'
+const ROWS: [string, string][] = [['Noldan gapirishgacha', '24 ta dars'], ['Yozma ish sirlari', '16 ta dars'], ['Har kuni bir mashq', 'Bepul']]
 
-/** Maktab nomini yozgan sari uning ipagi qayta to'qiladi, pastda esa shu maktabning sahifasi yig'iladi. */
-export function SchoolMaker({ host, children }: { host: string; children?: ReactNode }) {
-  const [name, setName] = useState('')
-  const [palette, setPalette] = useState('anor')
-  const shown = useDeferredValue(name.trim()) || SAMPLE_NAME
-  // Har harfda emas, yozish to'xtaganda qayta to'qiladi
-  const [seed, setSeed] = useState(SAMPLE_NAME)
-  useEffect(() => { const t = setTimeout(() => setSeed(shown), 350); return () => clearTimeout(t) }, [shown])
-  return <div style={vars(palette)}>
-    <section className="opening">
-      <Silk mode="bolt" seed={seed} palette={palette} />
-      <div className="page">
-        <h1>Oʻz onlayn maktabingizni oching</h1>
+/** Ism yozilgan sari eshik ochiladi, ichida shu nomdagi maktab turadi. */
+export function SchoolMaker({ host }: { host: string }) {
+  const [name, setName] = useState(''), [palette, setPalette] = useState('zafaron'), [wide, setWide] = useState(false)
+  const shown = useDeferredValue(name.trim())
+  const open = wide || shown ? Math.min(1, .88 + shown.length * .012) : .8
+  return <section className="entrance">
+    <div className="page">
+      <div className="say">
+        <h1>Oʻz maktabingiz eshigini oching</h1>
+        <p className="lead">Kursingizni joylang, havolasini kanalingizga tashlang. Oʻquvchi pulni toʻgʻridan-toʻgʻri kartangizga oʻtkazadi.</p>
         <form className="ask" action="/maktab-ochish">
-          <p className="lead">Kurs joylang, havolasini kanalingizga tashlang. Oʻquvchi pulni toʻgʻridan-toʻgʻri sizning kartangizga oʻtkazadi.</p>
-          <div className="join">
-            <input name="nom" value={name} onChange={e => setName(e.target.value)} maxLength={40} aria-label="Maktabingiz nomi" placeholder="Maktabingiz nomi" autoComplete="off" />
-            <input type="hidden" name="rang" value={palette} />
-            <button className="btn">Maktab ochish</button>
-          </div>
-          <div className="dyes" role="group" aria-label="Maktab rangi">
-            {Object.entries(PALETTES).map(([key, p]) => <button key={key} type="button" title={p.name} aria-label={p.name} aria-pressed={key === palette} onClick={() => setPalette(key)} style={{ background: p.main }} />)}
-            <label className="add" title="Oʻz rangingiz"><input type="color" aria-label="Oʻz rangingiz" value={palette.startsWith('x-') ? `#${palette.slice(2)}` : '#2f9e5b'} onChange={e => setPalette(`x-${e.target.value.slice(1)}`)} /></label>
-          </div>
-          <p className="small">Nomini yozing yoki rangini tanlang: ipak sizning maktabingiznikiga aylanadi.</p>
+          <label htmlFor="nom">Maktabingiz nomi</label>
+          <div className="join"><input id="nom" name="nom" value={name} onChange={e => setName(e.target.value)} onFocus={() => setWide(true)} onBlur={() => setWide(false)} maxLength={40} placeholder="Masalan: Dilnoza English" autoComplete="off" /><input type="hidden" name="rang" value={palette} /><button className="btn gold">Maktab ochish</button></div>
+          <div className="dyes" role="group" aria-label="Maktab rangi"><span>Rangi</span>{Object.entries(PALETTES).map(([key, p]) => <button key={key} type="button" title={p.name} aria-label={p.name} aria-pressed={key === palette} onClick={() => setPalette(key)} style={{ background: p.main }} />)}
+            <label className="add" title="Oʻz rangingiz"><input type="color" aria-label="Oʻz rangingiz" value={palette.startsWith('x-') ? `#${palette.slice(2)}` : '#2f9e5b'} onChange={e => setPalette(`x-${e.target.value.slice(1)}`)} /></label></div>
         </form>
       </div>
-    </section>
-    <Assembly name={shown} seed={seed} palette={palette} host={host} />
-    {children}
-  </div>
-}
-
-function Assembly({ name, seed, palette, host }: { name: string; seed: string; palette: string; host: string }) {
-  const box = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const el = box.current!
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let raf = 0
-    const run = () => { raf = 0; const b = el.getBoundingClientRect(), k = -b.top / (b.height - innerHeight); const p = Math.max(0, Math.min(1, (k - .08) / .72)); el.style.setProperty('--p', (p * p * (3 - 2 * p)).toFixed(4)) }
-    const ask = () => { raf ||= requestAnimationFrame(run) }
-    run(); addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask)
-    return () => { removeEventListener('scroll', ask); removeEventListener('resize', ask); cancelAnimationFrame(raf) }
-  }, [])
-  const layer = (n: number) => ({ '--n': n }) as CSSProperties
-  return <section className="build" ref={box}><div><div className="page">
-    <div className="say">
-      <h2>Sahifani boʻlimlardan oʻzingiz yigʻasiz</h2>
-      <p className="lead mute">12 xil boʻlim bor. Joyini almashtiring, yashiring, rasmingizni qoʻying, yangi sahifa oching. Natija shu zahoti koʻrinadi.</p>
-      <p className="mute">{host}/u/<b style={{ color: 'var(--main)' }}>{slugify(name) || 'maktab'}</b></p>
-    </div>
-    <div className="scene" aria-hidden><div className="sheets">
-      <div className="sh-top" style={layer(4)}><Cloth seed={seed} palette={palette} /><p className="display">{name}</p></div>
-      <div className="sh-three" style={layer(3)}>{['Ingliz tili noldan', 'IELTS Writing', 'Talaffuz'].map(t => <div key={t}><div className="cloth"><img src={coverUrl(palette, t)} alt="" /></div>{t}</div>)}</div>
-      <div className="sh-text" style={layer(2)}><strong>Ustoz haqida</strong><span className="mute">Oʻn yildan beri dars beraman. Har darsdan keyin yozma ish, har ishga izoh.</span></div>
-      <div className="sh-text" style={layer(1)}><strong>Oʻquvchilar fikri</strong><span className="mute">“Birinchi marta chalkashtirmasdan tushundim.”</span></div>
-      <div className="sh-end" style={layer(0)}>Bugun boshlang<span>Yozilish</span></div>
-    </div></div>
-  </div></div></section>
-}
-
-const LESSONS = 8
-export function LoomDemo() {
-  const [done, setDone] = useState(3)
-  return <section className="weaving" style={vars('nil')}>
-    <div className="page"><h2>Oʻquvchi har darsda bir parcha mato toʻqiydi</h2><p className="lead">Kabinetida nechta dars qolgani, haftalik maqsadi va konspektlari turadi. Kurs tugaganda mato ham bitadi va sertifikat beriladi.</p></div>
-    <div className="loombox"><Silk mode="loom" seed="Madina" palette="nil" woven={done / LESSONS} /></div>
-    <div className="page" style={{ alignItems: 'center' }}>
-      <div className="pegs" role="group" aria-label="Darslarni tugatib koʻring">{Array.from({ length: LESSONS }, (_, i) => <button key={i} type="button" aria-pressed={i < done} aria-label={`${i + 1}-dars`} onClick={() => setDone(i + 1 === done ? i : i + 1)}>{i + 1}</button>)}</div>
-      <p aria-live="polite">{LESSONS} darsdan {done} tasi tugadi. Raqamlarni bosib koʻring.</p>
+      <Door open={open}><div className="peek" style={vars(palette)} aria-hidden>
+        <header><b>{shown || 'Sizning maktabingiz'}</b><span>{host}/u/{slugify(shown) || 'maktab'}</span></header>
+        <ul>{ROWS.map(([t, n]) => <li key={t}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={coverUrl(palette, t)} alt="" /><div><strong>{t}</strong><span>{n}</span></div></li>)}</ul>
+        <p>Kursga yozilish</p>
+      </div></Door>
     </div>
   </section>
 }
 
-const SAMPLE: Question[] = [
-  { id: 'q1', kind: 'match', text: 'Soʻzlarni tarjimasi bilan moslang', options: [{ id: 'a', text: 'pomegranate', pair: 'anor' }, { id: 'b', text: 'apricot', pair: 'oʻrik' }, { id: 'c', text: 'quince', pair: 'behi' }] },
-  { id: 'q2', kind: 'blank', text: 'She ___ to school every day.', options: [{ id: 'd', text: 'goes|walks' }] },
+const PLANS: { ask: string; plan: [string, string[]][] }[] = [
+  { ask: 'Ingliz tilida kundalik suhbat', plan: [['Tanishuv va oʻzi haqida', ['Salomlashish va ism soʻrash', 'Qayerdan ekaningizni aytish', 'Kasbingizni ikki gapda tushuntirish']], ['Shaharda', ['Yoʻl soʻrash va tushunish', 'Bozorda narx kelishish', 'Taksi va bekat']], ['Telefonda', ['Uchrashuv vaqtini kelishish', 'Eshitmay qolsangiz, nima deysiz']]] },
+  { ask: 'Tikuvchilik: birinchi koʻylak', plan: [['Mashina va mato', ['Ipni oʻtkazish va choklash', 'Matoni toʻgʻri tanlash', 'Dazmollash tartibi']], ['Andaza', ['Oʻlchov olish', 'Andazani matoga tushirish', 'Zaxira bilan kesish']], ['Yigʻish', ['Yelka va yon chok', 'Yengni oʻtqazish', 'Etakni bukish']]] },
+  { ask: '7-sinf: kasr va foiz', plan: [['Kasrni his qilish', ['Pitsa va choʻntak puli misolida', 'Kasrlarni solishtirish', 'Umumiy maxraj']], ['Amallar', ['Qoʻshish va ayirish', 'Koʻpaytirish nega oson']], ['Foiz', ['Chegirmani hisoblash', 'Foizdan butunni topish', 'Aralash masalalar']]] },
 ]
-export function SampleQuiz() {
-  return <Quiz questions={SAMPLE.map(publicQuestion)} submit={async a => {
-    const r = grade(SAMPLE, a)
-    return { results: r.results, passed: r.correct === r.total, summary: <p className={`note ${r.correct === r.total ? 'ok' : 'warn'}`}>{r.total} tadan {r.correct} tasi toʻgʻri.</p> }
-  }} />
+/** AI dastur tuzishi: yozilishi ko'rinib turadi. Misollar tayyor, buni sahifaning o'zi ham aytadi. */
+export function PlanDemo() {
+  const [at, setAt] = useState(0), [on, setOn] = useState(false), box = useRef<HTMLDivElement>(null)
+  useEffect(() => { const o = new IntersectionObserver(e => { if (e[0].isIntersecting) { setOn(true); o.disconnect() } }, { threshold: .35 }); o.observe(box.current!); return () => o.disconnect() }, [])
+  let n = 0
+  return <div className="plandemo" ref={box}>
+    <div className="asks" role="group" aria-label="Mavzuni tanlang">{PLANS.map((p, i) => <button key={p.ask} type="button" aria-pressed={i === at} onClick={() => { setAt(i); setOn(true) }}>{p.ask}<Icon name="right" size={20} /></button>)}
+      <p className="small">Tayyor namunalar. Oʻz mavzuingizni maktab ochgandan keyin yozasiz.</p></div>
+    <div className={`chalk${on ? ' on' : ''}`} key={at} aria-live="polite">{PLANS[at].plan.map(([m, lessons]) => <section key={m}><h3 style={{ '--i': n++ } as CSSProperties}>{m}</h3><ol>{lessons.map(l => <li key={l} style={{ '--i': n++ } as CSSProperties}>{l}</li>)}</ol></section>)}</div>
+  </div>
 }
+
+export const Closing = () => <section className="lastcall"><div className="page"><h2>Birinchi darsni bugun yozing</h2><Link href="/maktab-ochish" className="btn gold big">Maktab ochish</Link></div></section>

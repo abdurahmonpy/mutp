@@ -4,7 +4,7 @@ import { createCourse } from '../actions'
 import { Blank, Head } from '@/components/desk-ui'
 import { Form } from '@/components/form'
 import { Modal } from '@/components/overlay'
-import { Book } from '@/components/ui'
+import { Cover } from '@/components/ui'
 import { requireDesk } from '@/lib/auth'
 import { param } from '@/lib/desk'
 import { som } from '@/lib/format'
@@ -24,12 +24,11 @@ export default async function Courses({ searchParams }: PageProps<'/ustoz/kursla
     <Head title="Kurslar">{all.length > 0 && create}</Head>
     {all.length ? <>
       <nav className="seg" aria-label="Holati" style={{ justifySelf: 'start' }}>{FILTERS.map(([v, l]) => <Link key={v} href={v ? `?holat=${v}` : '?'} aria-current={v === status ? 'true' : undefined}>{l}</Link>)}</nav>
-      <div className="cgrid">{list.map(c => <Link key={c.id} href={`/ustoz/kurslar/${c.id}`} className="ccard opens" data-tilt>
-        <Book cover={c.coverId} title={c.title} palette={c.palette} inside={c.inside} />
-        <div><div className="row between" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><h2>{c.title}</h2><span className={`tag ${c.status === 'published' ? 'ok' : ''}`}>{c.status === 'published' ? 'Sotuvda' : 'Qoralama'}</span></div>
-          <p className="mute small">{c.price === null ? 'Narx belgilanmagan' : `${som(c.price)}${c.hasMore ? ' dan' : ''}`}</p>
-          <dl><div><dt>Dars</dt><dd>{c.lessons}</dd></div><div><dt>Oʻquvchi</dt><dd>{c.students}</dd></div>{c.score !== null && <div><dt>Baho</dt><dd>{c.score}</dd></div>}</dl></div>
-      </Link>)}</div>
+      <div className="crows card">{list.map(c => <Link key={c.id} href={`/ustoz/kurslar/${c.id}`} className="crow">
+        <div className="cloth"><Cover course fileId={c.coverId} seed={c.title} palette={c.palette} /></div>
+        <div className="grow"><h3>{c.title}</h3><p className="mute">{c.lessons} ta dars, {c.students} oʻquvchi{c.score !== null && `, baho ${c.score}`}</p></div>
+        <span className={`tag ${c.status === 'published' ? 'ok' : ''}`}>{c.status === 'published' ? 'Sotuvda' : 'Qoralama'}</span>
+        <strong className="price">{c.price === null ? <span className="mute small">Narxi yoʻq</span> : <>{som(c.price)}{c.hasMore && <span className="mute small"> dan</span>}</>}</strong></Link>)}</div>
       {!list.length && <p className="mute">Bu holatda kurs yoʻq.</p>}</>
       : <div className="card"><Blank icon="book" title="Birinchi kursingizni yarating" action={create}>Nom bering, keyin modullar va darslarni birma-bir qoʻshasiz.</Blank></div>}
   </>

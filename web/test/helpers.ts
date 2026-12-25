@@ -6,10 +6,18 @@ import { register } from '../lib/core/account.ts'
 import { saveTariffs } from '../lib/core/commerce.ts'
 import * as schema from '../lib/schema.ts'
 
+// Bitta faylda bitta baza: keyingi testDb() oldingisini bo'shatadi, shuning uchun ikkitasi bir vaqtda ishlatilmaydi
+let ready: Promise<PGlite> | undefined
+async function build() {
+  const pg = new PGlite()
+  await migrate(drizzle(pg, { schema }), { migrationsFolder: 'drizzle' })
+  return pg
+}
 export async function testDb() {
-  const db = drizzle(new PGlite(), { schema })
-  await migrate(db, { migrationsFolder: 'drizzle' })
-  return db as unknown as Db
+  const pg = await (ready ??= build())
+  const { rows } = await pg.query<{ t: string }>("select quote_ident(tablename) t from pg_tables where schemaname = 'public'")
+  await pg.exec(`truncate ${rows.map(r => r.t).join(', ')} restart identity cascade`)
+  return drizzle(pg, { schema }) as unknown as Db
 }
 
 let n = 0

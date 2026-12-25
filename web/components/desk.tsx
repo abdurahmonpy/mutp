@@ -8,34 +8,27 @@ import { switchDesk } from '@/app/ustoz/actions'
 import { Icon, type IconName } from './icons'
 
 export type NavItem = { href: string; label: string; icon: IconName; count?: number }
-export type NavGroup = { title?: string; items: NavItem[] }
+export type NavGroup = { title: string; icon: IconName; items: NavItem[] }
 const isAt = (path: string, href: string) => href === '/ustoz' || href === '/kabinet' ? path === href : path === href || path.startsWith(`${href}/`)
+const sum = (g: NavGroup) => g.items.reduce((n, i) => n + (i.count ?? 0), 0)
+const Item = ({ i, path }: { i: NavItem; path: string }) => <Link href={i.href} aria-current={isAt(path, i.href) ? 'page' : undefined}><Icon name={i.icon} size={19} /><span>{i.label}</span>{!!i.count && <span className="count" aria-label={`${i.count} ta ish kutmoqda`}>{i.count}</span>}</Link>
 
-function Links({ groups }: { groups: NavGroup[] }) {
+/** Chapda bo'limlar, yonida faqat ochilgan bo'limning sahifalari. Telefonda bo'limlar pastga, sahifalari tepaga o'tadi. */
+export function Rail({ groups, label, home, head, foot }: { groups: NavGroup[]; label: string; home: ReactNode; head: ReactNode; foot?: ReactNode }) {
   const path = usePathname()
-  return groups.map((g, i) => <div key={i}>{g.title && <p>{g.title}</p>}
-    {g.items.map(({ href, label, icon, count }) => <Link key={href} href={href} aria-current={isAt(path, href) ? 'page' : undefined}>
-      <Icon name={icon} /><span>{label}</span>{!!count && <span className="count" aria-label={`${count} ta ish kutmoqda`}>{count}</span>}</Link>)}</div>)
-}
-export const DeskNav = ({ groups, label }: { groups: NavGroup[]; label: string }) => <nav className="dnav" aria-label={label}><Links groups={groups} /></nav>
-
-/** Telefonda: eng kerakli to'rttasi pastda, qolgani "Yana" ichida. */
-export function MobileNav({ groups, main: first, children }: { groups: NavGroup[]; main: string[]; children: ReactNode }) {
-  const path = usePathname()
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => ref.current?.close(), [path])
-  const all = groups.flatMap(g => g.items)
-  const main = first.flatMap(h => all.filter(i => i.href === h))
-  const rest = !main.some(m => isAt(path, m.href))
+  const now = groups.find(g => g.items.some(i => isAt(path, i.href))) ?? groups[0]
+  const parts = groups.map(g => <Link key={g.title} href={g.items[0].href} aria-current={g === now ? 'true' : undefined}><span className="ri"><Icon name={g.icon} size={22} />{sum(g) > 0 && <span className="count">{sum(g) > 99 ? '99+' : sum(g)}</span>}</span>{g.title}</Link>)
   return <>
-    <nav className="mnav" aria-label="Asosiy boʻlimlar">
-      {main.map(({ href, label, icon, count }) => <Link key={href} href={href} aria-current={isAt(path, href) ? 'page' : undefined}><Icon name={icon} size={22} />{label}{!!count && <span className="count">{count}</span>}</Link>)}
-      <button type="button" className={rest ? 'on' : undefined} onClick={() => ref.current?.showModal()}><Icon name="menu" size={22} />Yana</button>
-    </nav>
-    <dialog ref={ref} className="sheet" aria-label="Boʻlimlar" onClick={e => { if (e.target === e.currentTarget || (e.target as Element).closest('a')) ref.current?.close() }}>
-      <div className="dnav"><Links groups={groups} /></div><div className="sheet-end">{children}</div>
-    </dialog>
+    <aside className="side"><nav className="rail" aria-label="Boʻlimlar">{home}{parts}</nav>
+      <div className="sub">{head}<nav className="dnav" aria-label={`${label}: ${now.title}`}><p>{now.title}</p>{now.items.map(i => <Item key={i.href} i={i} path={path} />)}</nav>{foot && <div className="side-end">{foot}</div>}</div></aside>
+    <nav className="mnav" aria-label="Boʻlimlar">{parts}</nav>
   </>
+}
+export function SubStrip({ groups }: { groups: NavGroup[] }) {
+  const path = usePathname(), box = useRef<HTMLElement>(null)
+  const now = groups.find(g => g.items.some(i => isAt(path, i.href)))
+  useEffect(() => { const a = box.current?.querySelector<HTMLElement>('[aria-current]'); if (a) box.current!.scrollLeft = a.offsetLeft - 16 }, [path])
+  return now && now.items.length > 1 ? <nav ref={box} className="substrip" aria-label={now.title}>{now.items.map(i => <Item key={i.href} i={i} path={path} />)}</nav> : null
 }
 
 export function DeskSwitch({ desks, current }: { desks: { id: number; name: string; role: string }[]; current: number }) {

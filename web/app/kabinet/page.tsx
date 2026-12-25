@@ -3,10 +3,7 @@ import Link from 'next/link'
 import { saveGoal } from './actions'
 import { Form } from '@/components/form'
 import { Icon } from '@/components/icons'
-import { Silk } from '@/components/silk'
-import { CourseCard, Cover, tint } from '@/components/ui'
-import { CoursePath } from '@/components/path'
-import { Count } from '@/components/count'
+import { CourseRow, Cover, tint } from '@/components/ui'
 import { TaskRow } from '@/components/task-row'
 import { Weave, YearCloth } from '@/components/weave'
 import { adrasUrl } from '@/lib/adras'
@@ -25,34 +22,26 @@ export default async function Cabinet() {
   const fresh = courses.length ? [] : await catalog({ limit: 3 })
   const scores = tasks.flatMap(t => t.score === null ? [] : [t.score])
   return <>
-    <section className="loomhero" style={tint(c?.school.palette ?? color)}>
-      <div className="say">{c ? <>
-        <p>Salom, {first}. {c.done ? 'Matongiz shu yerda toʻxtagan.' : 'Dastgoh tayyor, birinchi darsdan boshlang.'}</p>
-        <h1>{c.course.title}</h1>
-        <p className="next">{c.next ? c.next.at ? <>Keyingi dars {day(c.next.at)} kuni ochiladi: <strong>{c.next.title}</strong></> : <>Keyingi dars: <strong>{c.next.title}</strong></> : 'Darslar hali qoʻshilmagan'}</p>
+    <h1>Salom, {first}</h1>
+    {c ? <section className="resume-big" style={tint(c.school.palette)}><div className="cloth"><Cover course wide fileId={c.course.coverId} seed={c.course.title} palette={c.school.palette} /></div>
+      <div className="say"><p>{c.course.title}</p><h2>{c.next?.title ?? 'Darslar hali qoʻshilmagan'}</h2>
+        {c.next?.at && <p className="next">Bu dars {day(c.next.at)} kuni ochiladi.</p>}
         <div className="row">{c.next && !c.next.at && <Link href={`/oqish/${c.course.slug}/${c.next.id}`} className="btn gold big">{c.done ? 'Davom ettirish' : 'Boshlash'}</Link>}<Link href={`/kabinet/kurslar/${c.course.slug}`} className="btn glass">Kurs dasturi</Link></div>
-      </> : <><p>Salom, {first}.</p><h1>{courses.length ? 'Hamma kursingiz tugagan' : 'Dastgohingiz boʻsh turibdi'}</h1>
-        <p className="next">{courses.length ? 'Yangi mato boshlash uchun yana bir kurs tanlang.' : 'Birinchi kursni tanlang. Har tugatgan darsingiz matoga bir parcha qoʻshadi.'}</p><div className="row"><Link href="/kurslar" className="btn gold big">Kurs tanlash</Link></div></>}
-      </div>
-      <div className="loombox"><Silk mode="loom" seed={c?.course.title ?? user.name} palette={c?.school.palette ?? color} woven={c ? (c.total ? c.done / c.total : 0) : courses.length ? 1 : .08} /></div>
-      {c && <p className="woven num">{c.total} darsdan {c.done} tasi toʻqildi</p>}
-    </section>
+        <div className="track"><Weave percent={c.percent} seed={c.course.title} palette={c.school.palette} /><span className="num">{c.total} darsdan {c.done} tasi tugadi</span></div></div></section>
+      : <section className="resume-big"><div className="say"><h2>{courses.length ? 'Hamma kursingiz tugagan' : 'Hali kursga yozilmagansiz'}</h2><p className="next">{courses.length ? 'Yangi kurs tanlang yoki tugatganlaringizni takrorlang.' : 'Bepul kurslar ham bor, ular darhol ochiladi.'}</p><div className="row"><Link href="/kurslar" className="btn gold big">Kurs tanlash</Link></div></div></section>}
 
-    {c && <section className="card stack road" style={tint(c.school.palette)}><div className="row between"><h2>Kurs yoʻlingiz</h2><span className="mute small num">{c.percent}%</span></div><CoursePath c={c} /></section>}
-    {courses.length > 0 && <div className="tiles">
-      <div className="tile sun"><Icon name="clock" size={24} /><span>Uzluksiz oʻqish</span><Count>{`${streak} kun`}</Count><span className="delta">{streak ? 'Ertaga ham kelsangiz, oshadi' : 'Bugun bitta dars yetadi'}</span></div>
-      <Link href="/kabinet/kurslar" className="tile sky"><Icon name="book" size={24} /><span>Tugatgan darslar</span><Count>{String(courses.reduce((n, x) => n + x.done, 0))}</Count><span className="delta">{courses.length} ta kursda</span></Link>
-      <Link href="/kabinet/natijalar" className="tile rose"><Icon name="quiz" size={24} /><span>Oʻrtacha natija</span><Count>{scores.length ? `${Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)}%` : 'Hali yoʻq'}</Count><span className="delta">{results.length} ta urinish</span></Link>
-      <Link href="/kabinet/sertifikatlar" className="tile plum"><Icon name="award" size={24} /><span>Sertifikatlar</span><Count>{String(courses.filter(x => x.e.certificateCode).length)}</Count><span className="delta">Havolasi bilan tekshiriladi</span></Link>
-    </div>}
+    {courses.length > 0 && <dl className="figures card"><div><dt>Uzluksiz oʻqish</dt><dd>{streak} kun</dd><span className="delta">{streak ? 'Ertaga ham kelsangiz, oshadi' : 'Bugun bitta dars yetadi'}</span></div>
+      <div><dt>Tugatgan darslar</dt><dd>{courses.reduce((n, x) => n + x.done, 0)}</dd><span className="delta">{courses.length} ta kursda</span></div>
+      <div><dt>Oʻrtacha natija</dt><dd>{scores.length ? `${Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)}%` : 'Hali yoʻq'}</dd><Link href="/kabinet/natijalar" className="delta">Baholarimni koʻrish</Link></div>
+      <div><dt>Sertifikatlar</dt><dd>{courses.filter(x => x.e.certificateCode).length}</dd><Link href="/kabinet/sertifikatlar" className="delta">Ochish</Link></div></dl>}
 
     {courses.length > 0 && <div className="cols">
       <div className="stack loose">
         <section className="card stack"><div className="row between"><h2>Hozir qiladigan ishlar</h2>{open.length > 4 && <Link href="/kabinet/topshiriqlar" className="link small">Hammasi: {open.length}</Link>}</div>
-          {open.length ? <ul className="todo">{open.slice(0, 4).map(t => <TaskRow key={t.lessonId} t={t} />)}</ul> : <p className="mute">Ochiq test yoki topshiriq yoʻq. Keyingi darsga oʻting.</p>}</section>
-        <section className="card stack"><div className="row between"><h2>Yarim yillik matongiz</h2><span className="mute small">{[...activity.values()].reduce((a, b) => a + b, 0)} ta dars va test</span></div>
+          {open.length ? <ul className="todo">{open.slice(0, 4).map(t => <TaskRow key={`${t.kind}${t.lessonId}`} t={t} />)}</ul> : <p className="mute">Ochiq test yoki topshiriq yoʻq. Keyingi darsga oʻting.</p>}</section>
+        <section className="card stack"><div className="row between"><h2>Yarim yillik faollik</h2><span className="mute small">{[...activity.values()].reduce((a, b) => a + b, 0)} ta dars va test</span></div>
           <div className="scroll"><YearCloth activity={activity} today={today} seed={user.name} palette={color} /></div>
-          <p className="mute small">Oʻqigan har kuningiz bitta katakni ochadi. Koʻproq ish qilgan kun toʻqroq chiqadi.</p></section>
+          <p className="mute small">Har katak bir kun. Koʻproq ish qilgan kun toʻqroq chiqadi.</p></section>
       </div>
       <div className="stack loose">
         <section className="card stack goal">
@@ -68,6 +57,6 @@ export default async function Cabinet() {
           <ul className="todo">{others.slice(0, 4).map(x => <li key={x.e.id}><span className="mini"><Cover course fileId={x.course.coverId} seed={x.course.title} palette={x.school.palette} /></span><div className="grow stack tight"><Link href={`/kabinet/kurslar/${x.course.slug}`} className="main-link">{x.course.title}</Link><Weave percent={x.percent} seed={x.course.title} palette={x.school.palette} /></div>{x.percent === 100 ? <Icon name="award" /> : <span className="small num">{x.percent}%</span>}</li>)}</ul></section>}
       </div>
     </div>}
-    {fresh.length > 0 && <section className="stack loose"><h2>Boshlash uchun</h2><div className="courses">{fresh.map(x => <CourseCard key={x.id} c={x} />)}</div></section>}
+    {fresh.length > 0 && <section className="stack loose"><h2>Boshlash uchun</h2><div className="crows card">{fresh.map(x => <CourseRow key={x.id} c={x} />)}</div></section>}
   </>
 }

@@ -2,7 +2,8 @@
 .school { container: maktab / inline-size; position: relative; flex: 1; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); --gap: clamp(56px, 9cqi, 112px); }
 .school > main { flex: 1; }
 .school .si { width: min(1180px, 100cqi - 40px); margin-inline: auto; }
-.f-golos { --display: 'Golos Text Variable', sans-serif; } .f-unbounded { --display: 'Unbounded Variable', sans-serif; } .f-literata { --display: 'Literata Variable', serif; }
+.school { --display: 'TutuqGeologica', 'Geologica Variable', 'Golos Text Variable', sans-serif; } .school :is(h1, h2, h3) { font-family: var(--display); font-variation-settings: 'SHRP' 100; font-weight: 600; letter-spacing: -.035em; line-height: 1.04; }
+.f-golos { --display: 'TutuqMatn', 'Golos Text Variable', sans-serif; } .f-unbounded { --display: 'Unbounded Variable', sans-serif; } .f-literata { --display: 'TutuqLiterata', 'Literata Variable', serif; }
 .f-unbounded :is(h1, h2, h3) { letter-spacing: -.055em; line-height: 1.12; font-size-adjust: .5; } .f-literata :is(h1, h2, h3) { letter-spacing: -.03em; font-weight: 500; }
 .s-sharp { --r: 0px; --R: 0px; } .s-soft { --r: 12px; --R: 22px; } .s-round { --r: 24px; --R: 38px; }
 .school .btn { border-radius: var(--r); }
@@ -67,7 +68,7 @@
 /* Muharrir */
 .ed { position: fixed; inset: 0; z-index: 40; display: grid; grid-template: 60px minmax(0, 1fr) / 356px minmax(0, 1fr); background: #ded5e0; color: var(--ink); }
 .ed-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 0 16px 0 10px; background: var(--ink); color: var(--cream); }
-.ed-bar strong { font: 600 1.05rem/1.1 var(--display); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ed-bar .icon { color: inherit; } .ed-bar .icon:hover { background: rgb(255 255 255 / .14); color: inherit; } .ed-gap { flex: 1; }
+.ed-bar strong { font: 600 1.05rem/1.2 var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ed-bar .icon { color: inherit; } .ed-bar .icon:hover { background: rgb(255 255 255 / .14); color: inherit; } .ed-gap { flex: 1; }
 .ed-bar .btn { min-height: 38px; padding: 6px 18px; margin-left: 8px; }
 .ed-seg { display: flex; padding: 3px; border-radius: 10px; background: rgb(255 255 255 / .12); margin: 0 6px; } .ed-seg button { padding: 5px 13px; border-radius: 8px; font-size: .9rem; font-weight: 500; } .ed-seg [aria-pressed=true] { background: var(--cream); color: var(--ink); }
 .ed-panel { background: var(--paper); overflow-y: auto; scrollbar-width: thin; display: grid; align-content: start; }

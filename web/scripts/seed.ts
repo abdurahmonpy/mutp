@@ -9,6 +9,7 @@ import { completeLesson } from '../lib/core/learning.ts'
 import { getDb } from '../lib/db.ts'
 import type { Block } from '../lib/blocks.ts'
 import { cleanQuestions } from '../lib/quiz.ts'
+import { cleanTask } from '../lib/task.ts'
 import * as t from '../lib/schema.ts'
 import { history } from './seed-history.ts'
 import { demoSite } from './seed-site.ts'
@@ -43,7 +44,7 @@ const english = await school({ ownerId: dilnoza.id, handle: 'dilnoza-english', n
 const math = await school({ ownerId: sardor.id, handle: 'sardor-matematika', name: 'Sardor Matematika', palette: 'nil', headline: 'Abituriyentlar uchun algebra va geometriya' })
 const sewing = await school({ ownerId: nilufar.id, handle: 'nilufar-tikuv', name: 'Nilufar tikuv maktabi', palette: 'firuza', headline: 'Bichishdan tayyor koʻylakkacha' })
 
-type L = { title: string; blocks?: Block[]; questions?: unknown[]; freePreview?: boolean; passPercent?: number }
+type L = { title: string; blocks?: Block[]; questions?: unknown[]; freePreview?: boolean; passPercent?: number; minutes?: number; task?: unknown }
 async function course(schoolId: number, v: Omit<typeof t.courses.$inferInsert, 'schoolId'>, tariffs: { name: string; price: number; oldPrice?: number; description?: string }[], mods: [string, L[]][]) {
   const [c] = await db.insert(t.courses).values({ schoolId, status: 'published', ...v }).returning()
   await saveTariffs(db, c.id, tariffs.map(x => ({ oldPrice: null, description: '', ...x })))
@@ -52,7 +53,7 @@ async function course(schoolId: number, v: Omit<typeof t.courses.$inferInsert, '
     const [m] = await db.insert(t.modules).values({ courseId: c.id, title, position }).returning()
     for (const [k, l] of ls.entries()) ids.push((await db.insert(t.lessons).values({
       moduleId: m.id, position: k, title: l.title, blocks: l.blocks ?? [{ type: 'text', text: 'Bu namuna dars. Ustoz bu yerga video, matn yoki fayl joylaydi.' }],
-      questions: cleanQuestions(l.questions ?? []), freePreview: l.freePreview ?? false, passPercent: l.passPercent ?? 70,
+      questions: cleanQuestions(l.questions ?? []), freePreview: l.freePreview ?? false, passPercent: l.passPercent ?? 70, minutes: l.minutes ?? 0, task: cleanTask(l.task),
     }).returning())[0].id)
   }
   return { c, ids, tariffs: await db.select().from(t.tariffs).where(eq(t.tariffs.courseId, c.id)).orderBy(t.tariffs.price) }
@@ -68,21 +69,27 @@ const grammar = await course(english.id, {
   { name: 'Ustoz bilan', price: 450_000, oldPrice: 520_000, description: 'Yozma ishlarni ustoz tekshiradi va izoh yozadi' },
 ], [
   ['Hozirgi zamon', [
-    { title: 'Present Simple: har kungi ishlar', freePreview: true, blocks: [
+    { title: 'Present Simple: har kungi ishlar', freePreview: true, minutes: 12, blocks: [
       { type: 'text', text: 'Present Simple **odat** va **oʻzgarmas haqiqat** haqida gapirganda ishlatiladi: ertalab nima ichasiz, qayerda ishlaysiz, quyosh qayerdan chiqadi.' },
       { type: 'heading', text: 'Qoida' },
       { type: 'text', text: 'Feʼl deyarli oʻzgarmaydi. Faqat *he, she, it* bilan oxiriga **-s** qoʻshiladi:' },
       { type: 'text', text: '- I drink tea.\n- She drink**s** tea.\n- It rain**s** in spring.' },
-      { type: 'heading', text: 'Koʻp uchraydigan xato' },
-      { type: 'text', text: 'Savol va inkorda **-s** feʼldan *does* ga oʻtadi. Shuning uchun “She doesn’t drinks” emas, “She doesn’t drink” deymiz.' },
+      { type: 'table', rows: [['Kim', 'Feʼl', 'Misol'], ['I, you, we, they', 'work', 'They work here.'], ['he, she, it', 'work**s**', 'She works here.']] },
+      { type: 'note', tone: 'xato', text: 'Savol va inkorda **-s** feʼldan *does* ga oʻtadi. Shuning uchun “She doesn’t drinks” emas, “She doesn’t drink” deymiz.' },
+      { type: 'heading', text: 'Soʻzlarni yodlang' },
+      { type: 'cards', rows: [{ a: 'to wake up', b: 'uygʻonmoq' }, { a: 'to have breakfast', b: 'nonushta qilmoq' }, { a: 'to go to work', b: 'ishga bormoq' }, { a: 'to come home', b: 'uyga qaytmoq' }, { a: 'to go to bed', b: 'uxlashga yotmoq' }] },
+      { type: 'fold', text: 'Qachon -es qoʻshiladi?', body: 'Feʼl *-s, -sh, -ch, -x, -o* bilan tugasa:\n\n- go → go**es**\n- watch → watch**es**\n- wash → wash**es**' },
     ] },
-    { title: 'Mashq: -s qoʻshiladimi?', questions: [
+    { title: 'Mashq: -s qoʻshiladimi?', minutes: 5, questions: [
       { kind: 'blank', text: 'My brother ___ in Samarkand, but my parents ___ in Tashkent.', options: [{ text: 'lives' }, { text: 'live' }] },
-      { kind: 'single', text: 'Qaysi gap toʻgʻri?', options: [{ text: 'She doesn’t likes coffee.' }, { text: 'She doesn’t like coffee.', correct: true }, { text: 'She don’t like coffee.' }] },
+      { kind: 'single', text: 'Qaysi gap toʻgʻri?', why: 'Inkorda -s feʼldan does ga oʻtgan: doesn’t dan keyin feʼl oʻzgarmaydi.', options: [{ text: 'She doesn’t likes coffee.' }, { text: 'She doesn’t like coffee.', correct: true }, { text: 'She don’t like coffee.' }] },
       { kind: 'match', text: 'Gapni maʼnosi bilan moslang', options: [{ text: 'He works here.', pair: 'U shu yerda ishlaydi.' }, { text: 'He is working.', pair: 'U hozir ishlayapti.' }] },
       { kind: 'order', text: 'Soʻzlardan gap tuzing', options: [{ text: 'Does' }, { text: 'your sister' }, { text: 'speak' }, { text: 'English?' }] },
     ] },
-    { title: 'Yozma ish: mening kunim', passPercent: 100, blocks: [{ type: 'text', text: 'Ertalabdan kechgacha nima qilishingizni yozing. Kamida besh gap boʻlsin.' }], questions: [{ kind: 'long', text: 'Odatdagi kuningiz haqida Present Simple da 5–7 gap yozing.' }] },
+    { title: 'Yozma ish: mening kunim', minutes: 20, blocks: [{ type: 'text', text: 'Oʻtgan ikki darsdagi qoidani endi oʻz hayotingiz haqida yozib sinaysiz. Avval kuningizni besh qismga boʻlib oling: uygʻonish, nonushta, ish yoki dars, kechqurun, uyqu.' }, { type: 'note', tone: 'maslahat', text: 'Yozib boʻlgach, har bir *he, she, it* dan keyingi feʼlga qarang: **-s** bormi?' }],
+      task: { brief: [{ type: 'text', text: 'Odatdagi kuningiz haqida **Present Simple** da 7–10 gap yozing.\n\n1. Kamida uchta gap oilangizdagi boshqa odam haqida boʻlsin.\n2. Bitta savol va bitta inkor gap qoʻshing.\n3. Yozganingizni ovoz chiqarib oʻqib, ovozingizni ham yuboring.' }],
+        criteria: [{ text: 'Shart toʻliq bajarilgan', points: 5 }, { text: 'Feʼl shakllari toʻgʻri', points: 5 }, { text: 'Talaffuz', points: 5 }], ways: ['text', 'files', 'voice'], dueDays: 5, late: true, gate: 'sent',
+        sample: [{ type: 'text', text: 'I wake up at half past six. My sister wakes up at seven. She doesn’t have breakfast at home. Do you have breakfast every day? I do.' }] } },
   ]],
   ['Oʻtgan zamon', [{ title: 'Past Simple va notoʻgʻri feʼllar' }, { title: 'Was va were' }, { title: 'Savol va inkor' }]],
   ['Artikllar', [{ title: 'a yoki an' }, { title: 'the qachon kerak' }]],

@@ -14,7 +14,7 @@ export const KINDS = {
 
 export type Kind = keyof typeof KINDS
 export type Option = { id: string; text: string; correct?: boolean; pair?: string }
-export type Question = { id: string; kind: Kind; text: string; options: Option[] }
+export type Question = { id: string; kind: Kind; text: string; options: Option[]; why?: string }
 /** Tizim tekshirmaydi, ustoz baholaydi. */
 export const byTeacher = (k: Kind) => k === 'long' || k === 'file'
 /** match: {variantId: juft}, order va multiple: id'lar, blank: matnlar, qolgani: matn yoki id */
@@ -58,8 +58,9 @@ export function cleanQuestions(input: unknown): Question[] {
       throw new UserError(`${n}-savolga kamida 2 ta toʻliq juft yozing.`)
     if (kind === 'blank' && (!options.length || blanksIn(text) !== options.length))
       throw new UserError(`${n}-savolda har bir ___ uchun bittadan javob yozing.`)
+    const why = byTeacher(kind) ? '' : str(row.why, 1000)
     return {
-      id: id(row.id), kind, text,
+      id: id(row.id), kind, text, ...(why ? { why } : {}),
       options: options.map(o => ({
         id: o.id, text: o.text,
         ...(kind === 'single' || kind === 'multiple' ? { correct: o.correct } : {}),
@@ -80,6 +81,9 @@ export function publicQuestion(q: Question): PublicQuestion {
     blanks: q.kind === 'blank' ? q.options.length : 0,
   }
 }
+
+/** Javob yuborilgandan keyin ko'rsatiladigan tushuntirishlar. */
+export const reasons = (questions: Question[]) => Object.fromEntries(questions.flatMap(q => (q.why ? [[q.id, q.why]] : [])))
 
 function isCorrect(q: Question, a: Answer | undefined): boolean {
   if (a === undefined) return false

@@ -12,7 +12,7 @@ const TYPES: Record<string, string> = {
 // Telefon shunday yozadi. Brauzerlar hammasini ocholmaydi, shuning uchun darsga emas, faqat o'quvchi ishiga.
 const PHONE: Record<string, string> = {
   mov: 'video/quicktime', m4v: 'video/x-m4v', '3gp': 'video/3gpp', heic: 'image/heic', heif: 'image/heif',
-  aac: 'audio/aac', amr: 'audio/amr', opus: 'audio/ogg', oga: 'audio/ogg',
+  weba: 'audio/webm', aac: 'audio/aac', amr: 'audio/amr', opus: 'audio/ogg', oga: 'audio/ogg',
 }
 const MB = 1024 * 1024
 

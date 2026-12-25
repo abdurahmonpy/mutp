@@ -50,9 +50,9 @@ export default async function CoursePage({ params, searchParams }: PageProps<'/k
   const [plan, tariffs, score, reviews, groups, done, site] = await Promise.all([outline(db, c.id), courseTariffs(c.id), rating(db, c.id), courseReviews(c.id, 30), courseGroups(c.id), mine ? doneBy(mine.id) : 0, origin()])
   if (!isStaff && !mine && !h.has('next-router-prefetch') && !BOT.test(h.get('user-agent') ?? 'bot')) after(() => countView(db, c.id, source))
   const group = groups.filter(g => g.open && g.startsAt > new Date()).at(-1)
-  const videos = plan.reduce((n, m) => n + m.lessons.filter(l => l.video).length, 0), tests = plan.reduce((n, m) => n + m.lessons.filter(l => l.quiz).length, 0)
+  const videos = plan.reduce((n, m) => n + m.lessons.filter(l => l.video).length, 0), tests = plan.reduce((n, m) => n + m.lessons.filter(l => l.quiz).length, 0), homework = plan.reduce((n, m) => n + m.lessons.filter(l => l.task).length, 0), minutes = plan.reduce((n, m) => n + m.lessons.reduce((k, l) => k + l.minutes, 0), 0)
   const days = [...new Set(tariffs.map(t => t.accessDays))]
-  const includes = ([videos && ['play', `${videos} ta video dars`], tests && ['quiz', `${tests} ta test va topshiriq`], ['award', 'Yakunida sertifikat'],
+  const includes = ([videos && ['play', `${videos} ta video dars`], tests && ['quiz', `${tests} ta test`], homework && ['pen', `${homework} ta uy vazifasi, ustoz tekshiradi`], minutes >= 60 && ['clock', `Taxminan ${Math.round(minutes / 60)} soatlik darslar`], ['award', 'Yakunida sertifikat'],
     tariffs.length && days.length === 1 && ['clock', days[0] ? `${days[0]} kun ochiq turadi` : 'Muddatsiz kirish'], ['phone', 'Telefonda ham, kompyuterda ham'],
     group && ['calendar', `“${group.name}” ${dayYear(group.startsAt)} kuni boshlanadi`]] as (false | 0 | [IconName, string])[]).filter(x => !!x)
   const my = mine && reviews.find(x => x.r.enrollmentId === mine.id)?.r
@@ -100,7 +100,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<'/k
         {plan.length > 0 && <section className="stack"><h2>Dasturi</h2>
           <ol className="plan">{plan.map((m, i) => (
             <li key={m.id}><div className="stack tight"><h3>{m.title}</h3><p className="mute small">{i + 1}-modul, {m.lessons.length} ta dars</p></div>
-              <ol>{m.lessons.map(l => <li key={l.id}><span className={`type ${l.quiz ? 'quiz' : l.video ? '' : 'file'}`} aria-hidden><Icon name={l.quiz ? 'quiz' : l.video ? 'play' : 'text'} size={16} /></span><span className="grow">{l.title}</span>{l.freePreview && <Link className="link small" href={`/oqish/${slug}/${l.id}`}>Bepul koʻrish</Link>}</li>)}</ol>
+              <ol>{m.lessons.map(l => <li key={l.id}><span className={`type ${l.quiz || l.task ? 'quiz' : l.video ? '' : 'file'}`} aria-hidden><Icon name={l.task ? 'pen' : l.quiz ? 'quiz' : l.video ? 'play' : 'text'} size={16} /></span><span className="grow">{l.title}</span>{l.minutes > 0 && <span className="mute small nowrap">{l.minutes} daqiqa</span>}{l.freePreview && <Link className="link small" href={`/oqish/${slug}/${l.id}`}>Bepul koʻrish</Link>}</li>)}</ol>
             </li>))}
           </ol></section>}
         {c.description && <section className="stack"><h2>Batafsil</h2><p className="prose">{c.description}</p></section>}

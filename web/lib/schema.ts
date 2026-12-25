@@ -5,6 +5,7 @@ import {
 import type { Block } from './blocks.ts'
 import type { Answers, Question } from './quiz.ts'
 import type { Rules, Site } from './site.ts'
+import type { Attach, Criterion, Mark, Task } from './task.ts'
 
 const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 const at = (name: string) => timestamp(name, { withTimezone: true })
@@ -70,6 +71,7 @@ export const schools = pgTable('schools', {
   approved: boolean('approved').notNull().default(false),
   site: jsonb('site').$type<Site>(), // bo'sh bo'lsa sahifa maktab ma'lumotidan o'zi yig'iladi
   rules: jsonb('rules').$type<Partial<Rules>>().notNull().default({}),
+  replies: jsonb('replies').$type<string[]>().notNull().default([]), // ishlarni tekshirishdagi tayyor javoblar
   createdAt: created(),
 })
 
@@ -128,6 +130,9 @@ export const lessons = pgTable('lessons', {
   maxAttempts: integer('max_attempts').notNull().default(0), // 0 = cheksiz
   freePreview: boolean('free_preview').notNull().default(false),
   openAfterDays: integer('open_after_days').notNull().default(0), // yozilgan yoki guruh boshlangan kundan
+  minutes: integer('minutes').notNull().default(0), // ustoz yozgan taxminiy vaqt, 0 = ko'rsatilmaydi
+  task: jsonb('task').$type<Task>(), // uy vazifasi, bo'sh bo'lsa yo'q
+  aiDraft: boolean('ai_draft').notNull().default(false), // AI yozgan, ustoz hali ko'rib chiqmagan
 }, t => [index().on(t.moduleId)])
 
 /** Oqim: birga boshlaydigan o'quvchilar. Darslar shu sanadan ochiladi. */
@@ -256,6 +261,52 @@ export const attempts = pgTable('attempts', {
   index().on(t.lessonId),
 ])
 
+/** Uy vazifasi: bitta o'quvchining bitta darsdagi ishi. text/files/link hali yuborilmagan qoralama. */
+export const works = pgTable('works', {
+  id: serial('id').primaryKey(),
+  enrollmentId: integer('enrollment_id').notNull().references(() => enrollments.id, { onDelete: 'cascade' }),
+  lessonId: integer('lesson_id').notNull().references(() => lessons.id, { onDelete: 'cascade' }),
+  status: text('status', { enum: ['draft', 'sent', 'returned', 'accepted'] }).notNull().default('draft'),
+  text: text('text').notNull().default(''),
+  link: text('link').notNull().default(''),
+  files: jsonb('files').$type<Attach[]>().notNull().default([]),
+  dueAt: at('due_at'), // ustoz shu o'quvchiga alohida bergan muddat
+  sentAt: at('sent_at'),
+  remindedAt: at('reminded_at'),
+  createdAt: created(),
+}, t => [uniqueIndex().on(t.enrollmentId, t.lessonId), index().on(t.lessonId, t.status)])
+
+/** Har yuborilgan nusxa va unga ustozning javobi. Mezonlar bahodan keyin o'zgarsa ham eski baho buzilmaydi. */
+export const workVersions = pgTable('work_versions', {
+  id: serial('id').primaryKey(),
+  workId: integer('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  n: integer('n').notNull(),
+  text: text('text').notNull().default(''),
+  link: text('link').notNull().default(''),
+  files: jsonb('files').$type<Attach[]>().notNull().default([]),
+  late: boolean('late').notNull().default(false),
+  decision: text('decision', { enum: ['returned', 'accepted'] }), // bo'sh = tekshirilmagan
+  criteria: jsonb('criteria').$type<Criterion[]>().notNull().default([]),
+  points: jsonb('points').$type<Record<string, number>>().notNull().default({}),
+  marks: jsonb('marks').$type<Mark[]>().notNull().default([]),
+  comment: text('comment').notNull().default(''),
+  replyFiles: jsonb('reply_files').$type<Attach[]>().notNull().default([]),
+  reviewerId: integer('reviewer_id').references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: at('reviewed_at'),
+  createdAt: created(),
+}, t => [uniqueIndex().on(t.workId, t.n)])
+
+/** Video qayerda to'xtagani: keyingi safar shu joydan davom etadi. */
+export const watches = pgTable('watches', {
+  enrollmentId: integer('enrollment_id').notNull().references(() => enrollments.id, { onDelete: 'cascade' }),
+  lessonId: integer('lesson_id').notNull().references(() => lessons.id, { onDelete: 'cascade' }),
+  url: text('url').notNull(),
+  at: real('at').notNull(),
+  far: real('far').notNull(), // eng uzoq borgan joyi
+  total: real('total').notNull(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.enrollmentId, t.lessonId, t.url] })])
+
 export const comments = pgTable('comments', {
   id: serial('id').primaryKey(),
   lessonId: integer('lesson_id').notNull().references(() => lessons.id, { onDelete: 'cascade' }),
@@ -276,6 +327,8 @@ export const notifications = pgTable('notifications', {
   createdAt: created(),
 }, t => [index().on(t.userId)])
 
+export type Work = typeof works.$inferSelect
+export type WorkVersion = typeof workVersions.$inferSelect
 export type User = typeof users.$inferSelect
 export type School = typeof schools.$inferSelect
 export type Course = typeof courses.$inferSelect

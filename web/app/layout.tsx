@@ -6,13 +6,15 @@ import './site.css'
 import './school.css'
 import './cabinet.css'
 import './home.css'
+import './work.css'
+import './board.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3000'),
   title: { default: 'Ustozxona: oʻz onlayn maktabingizni oching', template: '%s | Ustozxona' },
   description: 'Ustozlar oʻz nomidagi maktabda kurs sotadi, dars va testlarni bir joyda yuritadi. Toʻlov toʻgʻridan-toʻgʻri ustozning kartasiga tushadi.',
 }
-export const viewport: Viewport = { themeColor: '#4b0a20' }
+export const viewport: Viewport = { themeColor: '#10211c' }
 
 // Har sahifa bazaga va kirgan foydalanuvchiga bog'liq, yig'ish paytida tayyorlab bo'lmaydi
 export const dynamic = 'force-dynamic'

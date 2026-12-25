@@ -4,9 +4,13 @@ import { getDb } from '@/lib/db'
 import { readFile } from '@/lib/files'
 import { can } from '@/lib/roles'
 import { isActive } from '@/lib/core/people'
-import { courses, enrollments, files, lessons, members, modules, schools } from '@/lib/schema'
+import { courses, enrollments, files, lessons, members, modules, schools, works, workVersions } from '@/lib/schema'
 
 type FileRow = typeof files.$inferSelect
+
+// Video bo'lak-bo'lak boradi: bitta javob uzoq cho'zilib, hosting vaqt chegarasida uzilib qolmaydi
+const PART = 8 * 1024 * 1024
+export const maxDuration = 300
 
 async function mayRead(file: FileRow) {
   if (file.access === 'public') return true
@@ -22,7 +26,14 @@ async function mayRead(file: FileRow) {
     // Chekni kurator ko'rmaydi: unda to'lov ma'lumoti bor
     if (m && (file.access !== 'receipt' || can(m.role, 'sales'))) return true
   }
-  if (file.access === 'receipt' || file.access === 'work') return false
+  if (file.access === 'receipt') return false
+  if (file.access === 'work') {
+    // Ustozning faylli javobini faqat shu ish egasi ochadi
+    if (!user) return false
+    const [mine] = await db.select({ id: works.id }).from(workVersions).innerJoin(works, eq(works.id, workVersions.workId)).innerJoin(enrollments, eq(enrollments.id, works.enrollmentId))
+      .where(and(eq(enrollments.studentId, user.id), eq(enrollments.courseId, file.courseId), sql`${workVersions.replyFiles} @> ${JSON.stringify([{ id: file.id }])}::jsonb`)).limit(1)
+    return !!mine
+  }
   if (user) {
     const [e] = await db.select().from(enrollments)
       .where(and(eq(enrollments.courseId, file.courseId), eq(enrollments.studentId, user.id)))
@@ -31,7 +42,7 @@ async function mayRead(file: FileRow) {
   // Bepul ko'rish darsida ishlatilgan fayl hammaga ochiq
   if (course?.status !== 'published') return false
   const [free] = await db.select({ id: lessons.id }).from(lessons).innerJoin(modules, eq(modules.id, lessons.moduleId))
-    .where(and(eq(modules.courseId, file.courseId), eq(lessons.freePreview, true), sql`${lessons.blocks}::text like ${`%/f/${file.id}"%`}`)).limit(1)
+    .where(and(eq(modules.courseId, file.courseId), eq(lessons.freePreview, true), sql`(${lessons.blocks}::text || coalesce(${lessons.task}->>'brief', '')) like ${`%/f/${file.id}"%`}`)).limit(1)
   return !!free
 }
 
@@ -55,11 +66,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const m = req.headers.get('range')?.match(/^bytes=(\d*)-(\d*)$/)
   if (m && (m[1] || m[2])) {
     const start = m[1] ? Number(m[1]) : Math.max(0, file.size - Number(m[2]))
-    const end = m[1] && m[2] ? Math.min(Number(m[2]), file.size - 1) : file.size - 1
-    if (start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${file.size}` } })
-    return new Response(readFile(id, { start, end }), {
+    const last = m[1] && m[2] ? Math.min(Number(m[2]), file.size - 1) : file.size - 1
+    if (start > last) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${file.size}` } })
+    const end = Math.min(last, start + PART - 1)
+    const part = await readFile(id, { start, end })
+    if (!part) return new Response(null, { status: 404 })
+    return new Response(part, {
       status: 206, headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${file.size}`, 'Content-Length': String(end - start + 1) },
     })
   }
-  return new Response(readFile(id), { headers: { ...headers, 'Content-Length': String(file.size) } })
+  const body = await readFile(id)
+  if (!body) return new Response(null, { status: 404 })
+  return new Response(body, { headers: { ...headers, 'Content-Length': String(file.size) } })
 }

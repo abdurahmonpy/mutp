@@ -14,7 +14,7 @@ export default async function Reset({ searchParams }: PageProps<'/parol'>) {
   if (!botEnabled()) redirect('/kirish')
   const { t } = await searchParams
   const check = typeof t === 'string' ? await findCheck(await getDb(), t, 'reset') : null
-  return <AuthShell seed="Parol" palette="binafsha" title="Parolni tiklash">
+  return <AuthShell seed="Parol" title="Parolni tiklash">
     {!check ? <Form action={startReset} submit="Davom etish" button="btn big"><PhoneField /></Form>
       : !check.confirmedAt ? <>
         <p className="lead">Hisob sizniki ekanini Telegram orqali tekshiramiz. Botda “Raqamni tasdiqlash” tugmasini bosing va shu yerga qayting.</p>

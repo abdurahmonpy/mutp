@@ -5,7 +5,7 @@ import type { CourseCardData } from '@/components/card'
 import { STALLED_DAYS } from './core/people.ts'
 import { getDb } from './db.ts'
 import { day, time } from './format.ts'
-import { attempts, comments, courses, enrollments, files, groups, invites, lessons, members, modules, notifications, orders, progress, promos, reviews, schools, tariffs, users } from './schema.ts'
+import { attempts, comments, courses, enrollments, files, groups, invites, lessons, members, modules, notifications, orders, progress, promos, reviews, schools, tariffs, users, works } from './schema.ts'
 
 const price = sql<number | null>`(select min(${tariffs.price}) from ${tariffs} where ${tariffs.courseId} = ${courses.id})`
 const tariffCount = sql<number>`(select count(*) from ${tariffs} where ${tariffs.courseId} = ${courses.id})::int`
@@ -142,14 +142,16 @@ export const studentCount = async (schoolId: number) =>
 /** Ustoz jamoasini kutayotgan ishlar. */
 export const queue = cache(async (schoolId: number) => {
   const db = await getDb()
-  const [[a], [b], q] = await Promise.all([
+  const [[a], [b], q, [w]] = await Promise.all([
     db.select({ n: count() }).from(orders).innerJoin(courses, eq(courses.id, orders.courseId))
       .where(and(eq(courses.schoolId, schoolId), eq(orders.status, 'pending'))),
     db.select({ n: count() }).from(attempts).innerJoin(lessons, eq(lessons.id, attempts.lessonId)).innerJoin(modules, eq(modules.id, lessons.moduleId))
       .innerJoin(courses, eq(courses.id, modules.courseId)).where(and(eq(courses.schoolId, schoolId), eq(attempts.pending, true))),
     openQuestions(schoolId),
+    db.select({ n: count() }).from(works).innerJoin(lessons, eq(lessons.id, works.lessonId)).innerJoin(modules, eq(modules.id, lessons.moduleId))
+      .innerJoin(courses, eq(courses.id, modules.courseId)).where(and(eq(courses.schoolId, schoolId), eq(works.status, 'sent'))),
   ])
-  return { receipts: a.n, works: b.n, questions: q.length }
+  return { receipts: a.n, works: b.n + w.n, questions: q.length }
 })
 
 /** Maktabda yaqinda nima bo'ldi: sotuv, yozilish, tugatish va sharhlar bitta ro'yxatda. */

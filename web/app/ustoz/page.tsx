@@ -1,11 +1,9 @@
 import Link from 'next/link'
 import { Bars } from '@/components/charts'
 import { Avatar, Blank, Delta, toBars } from '@/components/desk-ui'
-import { Count } from '@/components/count'
 import { Copy } from '@/components/form'
 import { Icon, Stars } from '@/components/icons'
-import { Stage, type Thing } from '@/components/stage'
-import { tint } from '@/components/ui'
+import { Cover } from '@/components/ui'
 import { requireDesk } from '@/lib/auth'
 import { revenueByDay, totals } from '@/lib/core/stats'
 import { getDb } from '@/lib/db'
@@ -38,18 +36,13 @@ export default async function Today() {
     { n: q.works, text: 'topshiriq bahoni kutmoqda', icon: 'quiz' as const, href: '/ustoz/tekshirish?tur=ishlar' },
     { n: q.questions, text: 'savolga javob berilmagan', icon: 'text' as const, href: '/ustoz/tekshirish?tur=savollar' },
   ].filter(w => w !== false).filter(w => w.n > 0)
-  // Peshtaxta: maktabning kurslari kitob bo'lib turadi, bosilsa shu kurs ochiladi
-  const shelf = courses.slice(0, 6), wait = work.reduce((n, w) => n + w.n, 0)
-  const books: Thing[] = shelf.length ? shelf.map((c, i, a) => ({ shape: 'kitob', palette: c.palette, seed: c.title, label: c.title, href: can('content') ? `/ustoz/kurslar/${c.id}` : undefined, cover: c.coverId, floor: -.62, at: [a.length > 1 ? -.7 + 1.4 * i / (a.length - 1) : 0, 0], turn: [.06, -.42, 0], size: a.length > 4 ? 1.1 : 1.4 }))
-    : [{ shape: 'kitob', palette: school.palette, seed: school.name, at: [0, 0], size: 1.5, turn: [.12, -.5, .1] }, { shape: 'qalam', palette: 'firuza', at: [-.55, .2], turn: [0, .2, -.7] }, { shape: 'doppi', palette: 'tun', at: [.55, .1], turn: [.55, .4, -.12] }]
+  const wait = work.reduce((n, w) => n + w.n, 0), best = [...courses].sort((a, b) => b.students - a.students).slice(0, 5)
+  const quick = [{ href: '/ustoz/tekshirish', icon: 'inbox' as const, label: 'Ishlarni tekshirish', n: wait }, can('content') && { href: '/ustoz/kurslar', icon: 'book' as const, label: 'Kurslar', n: 0 }, can('content') && { href: '/ustoz/ai', icon: 'spark' as const, label: 'AI bilan dars yozish', n: 0 }, can('news') && { href: '/ustoz/xabarlar', icon: 'send' as const, label: 'Xabar yuborish', n: 0 }].filter(x => !!x)
   const stalled = students.filter(s => s.state === 'stalled')
   return <>
-    <section className="loomhero shop" style={tint(school.palette)}>
-      <div className="say"><p>{day(new Date())}</p><h1>{hello}, {user.name.split(' ')[0]}</h1>
-        <p className="next">{wait ? `${wait} ta ish javobingizni kutmoqda.` : courses.length ? 'Kutib turgan ish yoʻq.' : 'Peshtaxta boʻsh. Birinchi kursingizni qoʻying.'}</p>
-        <div className="row">{wait > 0 && <Link href={work[0].href} className="btn gold">Tekshirish</Link>}{can('content') && <Link href="/ustoz/kurslar" className={courses.length ? 'btn glass' : 'btn gold'}>{courses.length ? 'Kurslarni ochish' : 'Kurs yaratish'}</Link>}</div></div>
-      <div className="counter"><Stage mode={shelf.length ? 'stand' : 'float'} things={books} /></div>
-    </section>
+    <header className="hello"><p>{day(new Date())}</p><h1>{hello}, {user.name.split(' ')[0]}</h1>
+      <p className="lead">{wait ? `Bugun ${wait} ta ish javobingizni kutmoqda.` : courses.length ? 'Kutib turgan ish yoʻq.' : 'Birinchi kursingizni yaratishdan boshlang.'}</p>
+      <nav className="quick" aria-label="Tez ishlar">{quick.map(q => <Link key={q.href} href={q.href}><Icon name={q.icon} />{q.label}{q.n > 0 && <span className="count">{q.n}</span>}</Link>)}</nav></header>
 
     {left > 0 && <section className="card stack">
       <div className="row between"><h2>Maktabni ishga tushirish</h2><span className="mute small">{steps.length} qadamdan {steps.length - left} tasi tayyor</span></div>
@@ -58,18 +51,16 @@ export default async function Today() {
         {!s.done && (s.href ? <Link href={s.href} className="btn line sm">Ochish</Link> : <span className="tag warn">Kutilmoqda</span>)}</li>)}</ol>
     </section>}
 
-    {can('sales') && <div className="pulse">
-      <section className="card cash"><div className="row between"><h2>30 kunlik tushum</h2><Link href="/ustoz/statistika" className="link small">Toʻliq statistika</Link></div>
-        <div className="big"><Count>{String(money(sum.amount))}</Count><Delta now={sum.amount} before={sum.amountPrev} days={30} /></div>
-        <Bars data={toBars(byDay)} title="30 kunlik tushum" money /></section>
-      <Link href="/ustoz/sotuvlar" className="tile sun"><Icon name="wallet" size={24} /><span>Sotuvlar</span><Count>{String(sum.sales)}</Count><Delta now={sum.sales} before={sum.salesPrev} days={30} /></Link>
-      <Link href="/ustoz/oquvchilar" className="tile sky"><Icon name="plus" size={24} /><span>Yangi yozilganlar</span><Count>{String(sum.joined)}</Count><Delta now={sum.joined} before={sum.joinedPrev} days={30} /></Link>
-      <Link href="/ustoz/oquvchilar" className="tile rose"><Icon name="people" size={24} /><span>Jami oʻquvchi</span><Count>{String(sum.students)}</Count><span className="delta">{sum.active} tasi 30 kun ichida kirgan</span></Link>
-    </div>}
+    {can('sales') && <section className="card stack"><div className="row between"><h2>Oxirgi 30 kun</h2><Link href="/ustoz/statistika" className="link small">Toʻliq statistika</Link></div>
+      <dl className="figures"><div><dt>Tushum</dt><dd>{money(sum.amount)}</dd><Delta now={sum.amount} before={sum.amountPrev} days={30} /></div>
+        <div><dt>Sotuvlar</dt><dd>{sum.sales}</dd><Delta now={sum.sales} before={sum.salesPrev} days={30} /></div>
+        <div><dt>Yangi oʻquvchi</dt><dd>{sum.joined}</dd><Delta now={sum.joined} before={sum.joinedPrev} days={30} /></div>
+        <div><dt>Jami oʻquvchi</dt><dd>{sum.students}</dd><span className="delta">{sum.active} tasi shu oyda kirgan</span></div></dl>
+      <Bars data={toBars(byDay)} title="30 kunlik tushum" money /></section>}
 
     <div className="cols">
       <div className="stack loose">
-        <section className={`card stack${work.length ? ' hot' : ''}`}><h2>Sizni kutayotgan ishlar</h2>
+        <section className="card stack"><h2>Sizni kutayotgan ishlar</h2>
           {work.length ? <ul className="jobs">{work.map(w => <li key={w.text}><Link href={w.href}><b>{w.n}</b><span>{w.text}</span><Icon name={w.icon} size={22} /></Link></li>)}</ul>
             : <p className="mute">Hammasi tekshirilgan. Yangi {can('sales') ? 'chek, topshiriq' : 'topshiriq'} yoki savol kelsa shu yerda chiqadi.</p>}
         </section>
@@ -79,6 +70,8 @@ export default async function Today() {
             : <p className="mute">Birinchi oʻquvchi yozilganda, shu yerda koʻrinadi.</p>}</section>
       </div>
       <div className="stack loose">
+        {best.length > 0 && <section className="card stack"><div className="row between"><h2>Kurslarim</h2><Link href="/ustoz/kurslar" className="link small">Hammasi</Link></div>
+          <ul className="todo">{best.map(c => <li key={c.id}><span className="mini"><Cover course fileId={c.coverId} seed={c.title} palette={c.palette} /></span><div className="grow"><Link href={can('content') ? `/ustoz/kurslar/${c.id}` : `/k/${c.slug}`} className="main-link">{c.title}</Link><p className="mute small">{c.lessons} ta dars{c.status === 'draft' && ', qoralama'}</p></div><span className="num nowrap">{c.students} kishi</span></li>)}</ul></section>}
         {school.approved && <section className="card stack share"><h2>Maktab havolasini ulashing</h2><p className="addr">{url.replace(/^https?:\/\//, '')}</p><div className="row"><Copy text={url} className="btn sm">Nusxalash</Copy><a className="btn line sm" href={`https://t.me/share/url?url=${encodeURIComponent(`${url}?manba=telegram`)}`} target="_blank" rel="noopener">Telegramda ulashish</a></div></section>}
         <section className="card stack"><div className="stack tight"><h2>Eslatib qoʻyish kerak</h2><p className="mute small">Bir haftadan beri dars ochmaganlar</p></div>
           {stalled.length ? <><ul className="todo">{stalled.slice(0, 5).map(s => <li key={s.id}><Avatar name={s.name} /><div className="grow"><Link href={`/ustoz/oquvchilar/${s.id}`} className="main-link">{s.name}</Link><p className="mute small">{s.title}, {s.percent}%</p></div></li>)}</ul>
